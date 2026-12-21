@@ -21,4 +21,6 @@ A static page: no build step, no dependencies.
 - `app.js` — hands, scoring, saved game
 - `icon.svg`, `apple-touch-icon.png`, `manifest.webmanifest` — home-screen icon
 
+After changing `styles.css` or `app.js`, raise the `?v=` number on both in `index.html`: GitHub Pages lets browsers keep files for ten minutes, and an old script with a new page breaks it.
+
 Players, the seven hands and the scoring direction (`LOW_SCORE_WINS`) are constants at the top of `app.js`.
