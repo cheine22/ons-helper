@@ -696,9 +696,10 @@
 
   /* ---------- Keep the screen awake while the site is open ---------- */
 
-  // The browser drops the lock whenever the page is hidden, and some refuse
-  // it until the page has been touched, so it is asked for again on every
-  // return to the page and on every touch until it holds.
+  // First way: the Screen Wake Lock. The browser drops it whenever the page
+  // is hidden, and some refuse it until the page has been touched, so it is
+  // asked for again on every return to the page and on every touch until it
+  // holds.
   let wakeLock = null;
   let asking = false;
 
@@ -710,16 +711,71 @@
       wakeLock = lock;
       lock.addEventListener('release', () => {
         if (wakeLock === lock) wakeLock = null;
+        showAwake();
       });
     } catch {
       // Low Power Mode and some browsers refuse; the next touch tries again.
     }
     asking = false;
+    showAwake();
   }
 
-  document.addEventListener('visibilitychange', keepAwake);
+  // Second way, for iPhones and iPads (where the lock did not keep Cole's
+  // iPad awake) and for browsers without it: Safari keeps the display on
+  // while a video with a sound track plays, provided it is not muted and
+  // does not use the loop attribute. awake.mp4 is 12 seconds of black and
+  // silence; it plays out of sight and is wound back before it ends. It has
+  // to be started by a touch.
+  const usesClip = ('standalone' in navigator && navigator.maxTouchPoints > 1) || !('wakeLock' in navigator);
+  let clip = null;
+
+  function playClip() {
+    if (!usesClip || document.visibilityState !== 'visible') return;
+    if (!clip) {
+      // "ambient" lets it play alongside another app's music instead of stopping it.
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+      } catch {
+        // Older Safari: no audio session to set.
+      }
+      clip = document.createElement('video');
+      clip.className = 'awake-clip';
+      clip.src = 'awake.mp4';
+      clip.setAttribute('playsinline', '');
+      clip.setAttribute('title', 'Ons');
+      clip.disableRemotePlayback = true;
+      clip.addEventListener('timeupdate', () => {
+        if (clip.currentTime > 8) clip.currentTime = .2;
+      });
+      clip.addEventListener('ended', () => {
+        clip.currentTime = 0;
+        clip.play().catch(() => {});
+      });
+      clip.addEventListener('playing', showAwake);
+      clip.addEventListener('pause', showAwake);
+      document.body.append(clip);
+    }
+    if (clip.paused) clip.play().catch(() => {});
+  }
+
+  // The dots beside the logo and under the landing page turn green.
+  function showAwake() {
+    const on = Boolean(wakeLock) || Boolean(clip && !clip.paused);
+    document.documentElement.dataset.awake = on ? 'on' : 'off';
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      keepAwake();
+      playClip();
+    } else if (clip) {
+      clip.pause();
+    }
+  });
   window.addEventListener('pageshow', keepAwake);
   document.addEventListener('pointerdown', keepAwake);
+  document.addEventListener('click', playClip);
+  document.addEventListener('touchend', playClip);
 
   /* ---------- Wiring ---------- */
 

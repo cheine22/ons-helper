@@ -24,8 +24,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- Raise ?v= on both files with every change: browsers keep the old ones for ten minutes otherwise. -->
-<link rel="stylesheet" href="styles.css?v=5">
-<script src="app.js?v=5" defer></script>
+<link rel="stylesheet" href="styles.css?v=6">
+<script src="app.js?v=6" defer></script>
 </head>
 <body>
 
@@ -60,20 +60,22 @@
 <!-- 1 · Landing -->
 <section class="screen" id="landing" aria-labelledby="wordmark">
   <div class="landing-inner">
-    <div class="fan hero-fan" id="hero-fan" aria-hidden="true"></div>
+    <div class="logo">
+      <div class="fan hero-fan" id="hero-fan" aria-hidden="true"></div>
+      <h1 class="wordmark" id="wordmark">ONS</h1>
+    </div>
     <div class="landing-copy">
-      <h1 class="wordmark" id="wordmark">ons</h1>
       <p class="tagline">Seven hands <i></i> Four players <i></i> One winner</p>
       <button class="btn btn-primary btn-xl" id="start-game" type="button">Start Game</button>
     </div>
   </div>
-  <p class="sig">made by cole and claude · 2026</p>
+  <p class="sig">made by cole and claude · 2026 · <span class="awake-on">screen stays on</span><span class="awake-off">tap to keep the screen on</span><i class="awake-dot"></i></p>
 </section>
 
 <!-- 2 · Game -->
 <section class="screen" id="game" aria-label="Current hand">
   <header class="topbar">
-    <span class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#s-spade"/></svg>ons</span>
+    <span class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#s-spade"/></svg>ONS<i class="awake-dot" title="Green while the screen is being kept awake"></i></span>
     <ol class="pips" id="pips"></ol>
     <div class="top-actions">
       <button class="link" id="open-sheet" type="button">Score Sheet</button>
