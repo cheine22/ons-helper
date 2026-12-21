@@ -12,9 +12,6 @@
 
   const STORAGE_KEY = 'ons.game.v1';
   const MAX_DIGITS = 3;
-  // Lane length in the standings stands for at least this many points, so a
-  // close game looks close.
-  const MIN_SPREAD = 50;
 
   const S = 'spade', H = 'heart', D = 'diamond', C = 'club';
   const SUITS = [S, H, D, C];
@@ -27,25 +24,15 @@
     { name: 'Cece', rank: 'A', suit: D },
   ];
 
-  const set = (rank, suits) => ({ kind: 'set', cards: suits.map(s => [rank, s]) });
-  const run = (ranks, suit) => ({ kind: 'run', cards: ranks.map(r => [r, suit]) });
-
-  // The seven hands, with example cards for the picture.
+  // The seven hands: what each player has to lay down.
   const HANDS = [
-    { title: 'Two Sets', short: '2 Sets',
-      groups: [set('9', [S, H, C]), set('Q', [D, S, H])] },
-    { title: 'One Set & One Run', short: '1 Set, 1 Run',
-      groups: [set('5', [H, C, D]), run(['8', '9', '10', 'J'], S)] },
-    { title: 'Two Runs', short: '2 Runs',
-      groups: [run(['3', '4', '5', '6'], D), run(['10', 'J', 'Q', 'K'], C)] },
-    { title: 'Three Sets', short: '3 Sets',
-      groups: [set('A', [S, H, D]), set('7', [C, H, S]), set('J', [D, C, H])] },
-    { title: 'Two Sets & One Run', short: '2 Sets, 1 Run',
-      groups: [set('4', [S, D, C]), set('K', [H, C, D]), run(['6', '7', '8', '9'], H)] },
-    { title: 'Two Runs & One Set', short: '2 Runs, 1 Set',
-      groups: [run(['2', '3', '4', '5'], C), run(['9', '10', 'J', 'Q'], D), set('8', [S, H, D])] },
-    { title: 'Three Runs', short: '3 Runs',
-      groups: [run(['4', '5', '6', '7'], H), run(['8', '9', '10', 'J'], S), run(['J', 'Q', 'K', 'A'], D)] },
+    { title: 'Two Sets', short: '2 Sets', parts: [[2, 'Sets']] },
+    { title: 'One Set and One Run', short: '1 Set, 1 Run', parts: [[1, 'Set'], [1, 'Run']] },
+    { title: 'Two Runs', short: '2 Runs', parts: [[2, 'Runs']] },
+    { title: 'Three Sets', short: '3 Sets', parts: [[3, 'Sets']] },
+    { title: 'Two Sets and One Run', short: '2 Sets, 1 Run', parts: [[2, 'Sets'], [1, 'Run']] },
+    { title: 'Two Runs and One Set', short: '2 Runs, 1 Set', parts: [[2, 'Runs'], [1, 'Set']] },
+    { title: 'Three Runs', short: '3 Runs', parts: [[3, 'Runs']] },
   ];
 
   /* ---------- Small helpers ---------- */
@@ -127,16 +114,6 @@
     return places.map((p, i) => (p === 1 ? i : -1)).filter(i => i >= 0);
   };
 
-  // How far along its lane each player sits: the leader at 1, the others
-  // behind in proportion to the points they trail by.
-  function lanePositions(totals, handsPlayed) {
-    if (!handsPlayed) return totals.map(() => 0);
-    const best = totals.reduce((a, b) => (beats(b, a) ? b : a));
-    const gaps = totals.map(t => Math.abs(t - best));
-    const spread = Math.max(MIN_SPREAD, ...gaps);
-    return gaps.map(g => 1 - g / spread);
-  }
-
   /* ---------- Screens ---------- */
 
   const SCREENS = ['landing', 'game', 'standings'];
@@ -168,19 +145,13 @@
 
   /* ---------- 2 · Game ---------- */
 
-  const GROUP_W = { set: 11, run: 14 }; // ems, matching styles.css
-  const GROUP_H = 9.6;
-  const ROW_GAP = 1.4;
-  const STACK_GAP = 0.6;
-  const MAX_CARD_EM = 36;
-  let handBox = null;
+  const MAX_HAND_PX = 230;
 
   function showGame() {
     const n = state.scores.length;
     const hand = HANDS[n];
 
     $('hand-eyebrow').textContent = `Hand ${n + 1} of ${HANDS.length}`;
-    $('hand-title').textContent = hand.title;
     $('next-hand-label').textContent = n === HANDS.length - 1 ? 'Finish Game' : 'Next Hand';
 
     const pips = $('pips');
@@ -189,10 +160,17 @@
       `<li class="${i < n ? 'done' : i === n ? 'current' : 'todo'}" title="Hand ${i + 1}: ${h.short}">${i + 1}</li>`
     ).join('');
 
-    renderHand(hand);
+    // The hand is the picture: "2 SETS + 1 RUN", nothing else.
+    const el = $('hand');
+    el.setAttribute('aria-label', hand.title);
+    el.innerHTML = hand.parts.map(([count, word], i) =>
+      (i ? '<span class="plus" aria-hidden="true">+</span>' : '') +
+      `<span class="part" style="--n:${i}" aria-hidden="true"><b>${count}</b>${word}</span>`
+    ).join('');
+    fitHand();
     renderTiles();
 
-    // Replay the title's entrance.
+    // Replay the label's entrance.
     const head = $('hand-head');
     head.classList.remove('in');
     void head.offsetWidth;
@@ -201,40 +179,22 @@
     show('game');
   }
 
-  function renderHand(hand) {
-    let n = 0;
-    $('hand').innerHTML = hand.groups.map(group => {
-      const mid = (group.cards.length - 1) / 2;
-      const cards = group.cards
-        .map(([rank, suit], i) => cardHTML(rank, suit, `--rot:${(i - mid) * 10}deg;--n:${n++}`))
-        .join('');
-      return `<div class="group fan ${group.kind}">${cards}` +
-        `<span class="group-label" style="--n:${n}"><span>${group.kind}</span></span></div>`;
-    }).join('');
-
-    const widths = hand.groups.map(g => GROUP_W[g.kind]);
-    const count = widths.length;
-    handBox = {
-      rowW: widths.reduce((a, b) => a + b, 0) + ROW_GAP * (count - 1),
-      rowH: GROUP_H,
-      stackW: Math.max(...widths),
-      stackH: GROUP_H * count + STACK_GAP * (count - 1),
-    };
-    fitHand();
-  }
-
-  // Size the cards to fill the space: side by side on a wide table, stacked
-  // on a tall one, whichever makes them bigger.
+  // Size the words to fill the space: on one line across a wide table, on
+  // two lines on a tall one, whichever makes them bigger.
   function fitHand() {
-    if (!handBox) return;
-    const box = $('stage').getBoundingClientRect();
-    if (!box.width || !box.height) return;
-    const row = Math.min(box.width / handBox.rowW, box.height / handBox.rowH);
-    const stack = Math.min(box.width / handBox.stackW, box.height / handBox.stackH);
-    const stacked = stack > row * 1.08;
     const hand = $('hand');
+    const box = $('stage').getBoundingClientRect();
+    if (!hand.firstChild || !box.width || !box.height) return;
+    const sizeFor = stacked => {
+      hand.classList.toggle('stacked', stacked);
+      hand.style.fontSize = '100px';
+      return 100 * Math.min(box.width * .94 / hand.offsetWidth, box.height * .88 / hand.offsetHeight);
+    };
+    const row = sizeFor(false);
+    const stack = hand.children.length > 1 ? sizeFor(true) : 0;
+    const stacked = stack > row * 1.1;
     hand.classList.toggle('stacked', stacked);
-    hand.style.fontSize = `${Math.min(stacked ? stack : row, MAX_CARD_EM).toFixed(2)}px`;
+    hand.style.fontSize = `${Math.min(stacked ? stack : row, MAX_HAND_PX).toFixed(1)}px`;
   }
 
   function renderTiles() {
@@ -350,10 +310,46 @@
 
   /* ---------- 3 · Standings ---------- */
 
+  // Headlines play on the names. take: moving into the lead; hold: staying
+  // there; win: the final result; last: alone at the back.
+  const QUIPS = {
+    Dad: {
+      take: ["Who's your daddy?", 'Father knows best', 'Dad grabs the wheel'],
+      hold: ['Daddy cool stays in front', "Dad won't budge", 'Dad holds the fort'],
+      win: ["Who's your daddy? Dad wins!", 'Father knows best. Dad wins!', 'Dad brings it home!'],
+      last: ["Dad's in the doghouse", 'Dad needs a nap', 'Dad jokes are not helping'],
+    },
+    Mom: {
+      take: ["Mom's the bomb", 'Mamma mia, Mom leads!', 'Mother knows best'],
+      hold: ["Don't mess with Mom", 'Mom means business', "Mom's still the boss"],
+      win: ['Mamma mia! Mom wins!', "Mom's the bomb. Mom wins!", 'Mother knows best. Mom wins!'],
+      last: ["Mom's the word at the back", 'Mom is plotting a comeback', 'Mom is just being polite'],
+    },
+    Cole: {
+      take: ['Cole on a roll', 'King Cole takes over', 'Cole is heating up'],
+      hold: ['Cool hand Cole', 'Old King Cole holds court', 'Cole stays red hot'],
+      win: ['All hail King Cole!', 'Cole on a roll. Cole wins!', 'Cool hand Cole wins!'],
+      last: ["Cole's in the hole", 'Cole is out in the cold', 'Cole gets a lump of coal'],
+    },
+    Cece: {
+      take: ['Cece says see ya', 'Easy peasy, Cece', 'Cece sees the top'],
+      hold: ['Cece la vie', "Can't catch Cece", 'Cece you at the finish'],
+      win: ['Cece la vie! Cece wins!', 'See ya! Cece wins!', 'Easy peasy. Cece wins!'],
+      last: ['Cece sees trouble', 'Cece needs a miracle', 'Cece is saving the best for last'],
+    },
+  };
+
+  // The same scores always give the same line, so a reload doesn't reshuffle it.
+  const quip = (player, kind, seed, fallback) => {
+    const lines = (QUIPS[PLAYERS[player].name] || {})[kind];
+    return lines ? lines[seed % lines.length] : fallback;
+  };
+
   function headline(n, now, before) {
     const final = n >= HANDS.length;
     const places = placesOf(now);
     const leaders = leadersOf(now);
+    const seed = n + now.reduce((a, b) => a + b, 0);
     if (leaders.length === PLAYERS.length) {
       return final
         ? { title: 'A four-way tie!', sub: 'Nothing for it but a rematch' }
@@ -363,18 +359,30 @@
     const gap = Math.abs(now[chasers[0]] - now[leaders[0]]);
     const names = nameList(leaders);
     const solo = leaders.length === 1;
-    const margin = `${plural(gap, 'point')} ahead of ${nameList(chasers)}`;
-
-    if (final) {
-      return { title: solo ? `${names} wins!` : `${names} share the win!`, sub: margin };
-    }
     const held = n > 1 && leadersOf(before).join() === leaders.join();
+
     let title;
-    if (!solo) title = `${names} share the lead`;
-    else if (n === 1) title = `${names} takes the early lead`;
-    else if (held) title = `${names} stays in front`;
-    else title = `${names} takes the lead!`;
-    return { title, sub: margin };
+    if (solo) {
+      const kind = final ? 'win' : held ? 'hold' : 'take';
+      const plain = final ? `${names} wins!` : held ? `${names} stays in front` : `${names} takes the lead!`;
+      title = quip(leaders[0], kind, seed, plain);
+    } else if (final) {
+      title = `${names} share the win!`;
+    } else {
+      title = [`${names} are neck and neck`, `${names} share the lead`, `Nothing between ${names}`][seed % 3];
+    }
+
+    const facts = `${names} ${final ? (solo ? 'wins' : 'win') : (solo ? 'leads' : 'lead')} by ${gap} over ${nameList(chasers)}`;
+    const back = places.map((p, i) => (p === PLAYERS.length ? i : -1)).filter(i => i >= 0);
+    const tail = back.length === 1 ? quip(back[0], 'last', seed, '') : '';
+    return { title, sub: tail ? `${facts} · ${tail}` : facts };
+  }
+
+  // Chart depth: a round number of points at or below the lowest card.
+  function chartScale(totals) {
+    const deepest = Math.max(60, ...totals);
+    const step = [10, 20, 25, 50, 100].find(s => deepest / s <= 5) || 100;
+    return { scale: Math.ceil(deepest / step) * step, step };
   }
 
   function showStandings(animate) {
@@ -386,8 +394,7 @@
     const places = placesOf(now);
     const placesBefore = n > 1 ? placesOf(before) : null;
     const leaders = places.every(p => p === 1) ? [] : leadersOf(now);
-    const posBefore = lanePositions(before, n - 1);
-    const posNow = lanePositions(now, n);
+    const { scale, step } = chartScale(now);
     const { title, sub } = headline(n, now, before);
     const screen = $('standings');
     const play = animate && !reduceMotion;
@@ -399,18 +406,32 @@
     $('st-sub').textContent = sub;
     $('st-next').textContent = final ? 'New Game' : `Deal Hand ${n + 1}`;
 
-    $('race').innerHTML = PLAYERS.map((p, i) => {
+    // A word on the hand just played: who went out, who took the worst of it.
+    const worst = gained.reduce((a, b) => (beats(a, b) ? b : a));
+    const tagFor = i => {
+      if (LOW_SCORE_WINS && gained[i] === 0) return '<em class="tag good">Went out</em>';
+      if (gained[i] === worst && gained.filter(g => g === worst).length === 1) return '<em class="tag bad">Ouch</em>';
+      return '<em class="tag none">&nbsp;</em>';
+    };
+
+    let ticks = '';
+    for (let v = 0; v <= scale; v += step) {
+      ticks += `<div class="tick${v ? '' : ' zero'}" style="--p:${v / scale}"><span>${v}</span></div>`;
+    }
+
+    $('race').innerHTML = `<div class="grid">${ticks}</div>` + PLAYERS.map((p, i) => {
       const moved = placesBefore ? placesBefore[i] - places[i] : 0;
       const arrow = moved > 0 ? '<span class="move up">▲</span>' : moved < 0 ? '<span class="move down">▼</span>' : '';
-      return `<div class="lane" style="--p:${play ? posBefore[i] : posNow[i]}">` +
-        `<div class="lane-name">${p.name}</div>` +
-        `<div class="track"><div class="runner"><div class="token">${crownSvg}${pcardHTML(p)}</div></div></div>` +
+      return `<div class="lane" style="--c:${i + 2};--i:${i};--p:${(play ? before[i] : now[i]) / scale}">` +
+        `<div class="lane-name"><span>${p.name}</span>${tagFor(i)}</div>` +
+        `<div class="shaft"><div class="faller"><div class="token">${crownSvg}${pcardHTML(p)}` +
         `<div class="lane-score"><span class="total">${play ? before[i] : now[i]}</span>` +
         `<span class="slot"><span class="delta">+${gained[i]}</span>` +
-        `<span class="ord">${ordinal(places[i])}${arrow}</span></span></div></div>`;
+        `<span class="ord">${ordinal(places[i])}${arrow}</span></span></div>` +
+        `</div></div></div></div>`;
     }).join('');
 
-    const lanes = [...$('race').children];
+    const lanes = [...$('race').querySelectorAll('.lane')];
     const reveal = () => {
       lanes.forEach((lane, i) => {
         lane.classList.remove('moving');
@@ -431,15 +452,16 @@
     // 1. What each player picked up this hand.
     lanes.forEach((lane, i) => later(350 + i * 110, () => lane.classList.add('show-delta')));
 
-    // 2. Points fold into the totals while the cards move along their lanes.
+    // 2. Points fold into the totals and pull each card down its column.
     later(1150, () => lanes.forEach((lane, i) => {
-      lane.classList.add('moving', 'take-delta');
-      lane.style.setProperty('--p', posNow[i]);
-      countTo(lane.querySelector('.total'), before[i], now[i], 900);
+      lane.classList.add('take-delta');
+      if (now[i] !== before[i]) lane.classList.add('moving');
+      lane.style.setProperty('--p', now[i] / scale);
+      countTo(lane.querySelector('.total'), before[i], now[i], 1000);
     }));
 
     // 3. Places, the crown and the headline.
-    later(2500, () => {
+    later(2750, () => {
       reveal();
       leaders.forEach(i => {
         const box = lanes[i].querySelector('.pcard').getBoundingClientRect();
@@ -640,6 +662,7 @@
   });
 
   new ResizeObserver(fitHand).observe($('stage'));
+  if (document.fonts) document.fonts.ready.then(fitHand);
 
   /* ---------- Start ---------- */
 
