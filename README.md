@@ -10,6 +10,7 @@ Live at https://cheine22.github.io/ons-helper/
   2 sets · 1 set + 1 run · 2 runs · 3 sets · 2 sets + 1 run · 2 runs + 1 set · 3 runs.
 - **Next Hand** asks for each player's points, shows the standings, then deals the next hand.
 - **Score Sheet** lists every hand; **Edit** corrects one.
+- The screen stays awake while the page is open, where the browser allows it (not in Low Power Mode).
 - The game in progress is kept in the browser's `localStorage`, so a reload picks it up. Nothing leaves the device.
 
 ## Files

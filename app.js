@@ -140,7 +140,6 @@
     state = { v: 1, startedAt: Date.now(), scores: [] };
     saveState();
     showGame();
-    keepAwake();
   }
 
   /* ---------- 2 · Game ---------- */
@@ -695,22 +694,32 @@
     });
   });
 
-  /* ---------- Keep the screen awake during a game ---------- */
+  /* ---------- Keep the screen awake while the site is open ---------- */
 
+  // The browser drops the lock whenever the page is hidden, and some refuse
+  // it until the page has been touched, so it is asked for again on every
+  // return to the page and on every touch until it holds.
   let wakeLock = null;
+  let asking = false;
 
   async function keepAwake() {
-    if (!state || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    if (wakeLock || asking || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    asking = true;
     try {
-      wakeLock = await navigator.wakeLock.request('screen');
+      const lock = await navigator.wakeLock.request('screen');
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null;
+      });
     } catch {
-      // Low Power Mode and some browsers refuse; nothing to do.
+      // Low Power Mode and some browsers refuse; the next touch tries again.
     }
+    asking = false;
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') keepAwake();
-  });
+  document.addEventListener('visibilitychange', keepAwake);
+  window.addEventListener('pageshow', keepAwake);
+  document.addEventListener('pointerdown', keepAwake);
 
   /* ---------- Wiring ---------- */
 
@@ -732,7 +741,6 @@
     closeDialog($('confirm'));
     state = null;
     saveState();
-    if (wakeLock) wakeLock.release().catch(() => {});
     showLanding();
   });
 
