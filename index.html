@@ -12,6 +12,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ons">
+<script>
+  // A home-screen web app (html.app): on an iPad the page keeps clear of the
+  // top edge, which iPadOS blurs (--top-buf in styles.css).
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('app');
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,8 +24,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- Raise ?v= on both files with every change: browsers keep the old ones for ten minutes otherwise. -->
-<link rel="stylesheet" href="styles.css?v=3">
-<script src="app.js?v=3" defer></script>
+<link rel="stylesheet" href="styles.css?v=4">
+<script src="app.js?v=4" defer></script>
 </head>
 <body>
 
@@ -155,7 +160,13 @@
         <button class="btn" id="sheet-close" type="button">Close</button>
       </div>
     </header>
-    <table class="sheet-table" id="sheet-table"></table>
+    <div class="sheet-body">
+      <table class="sheet-table" id="sheet-table"></table>
+      <figure class="chart">
+        <figcaption class="chart-head"><span>Running totals</span><span class="chart-note">fewer points sits higher</span></figcaption>
+        <div class="chart-plot" id="sheet-chart"></div>
+      </figure>
+    </div>
   </div>
 </dialog>
 

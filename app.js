@@ -206,7 +206,7 @@
 
     $('players').innerHTML = PLAYERS.map((p, i) => {
       const leader = n > 0 && !allLevel && places[i] === 1;
-      const meta = n === 0 ? 'Ready' : `${allLevel ? 'Level' : ordinal(places[i])} · +${last[i]}`;
+      const meta = n === 0 ? 'Ready' : `<span>${allLevel ? 'Level' : ordinal(places[i])}</span><span>+${last[i]}</span>`;
       return `<li class="ptile${leader ? ' leader' : ''}">${crownSvg}${pcardHTML(p)}` +
         `<span class="pwho"><span class="pname">${p.name}</span><span class="pmeta">${meta}</span></span>` +
         `<span class="ptotal">${totals[i]}</span></li>`;
@@ -540,7 +540,7 @@
     $('sheet-eyebrow').textContent = isOver() ? 'Final' : `Hand ${n + 1} of ${HANDS.length} in play`;
 
     const head = `<thead><tr><th scope="col">Hand</th>` +
-      PLAYERS.map(p => `<th scope="col">${p.name}</th>`).join('') + `<th></th></tr></thead>`;
+      PLAYERS.map((p, i) => `<th scope="col"><i class="lkey s${i}"></i>${p.name}</th>`).join('') + `<th></th></tr></thead>`;
 
     const rows = HANDS.map((hand, h) => {
       const label = `<th scope="row"><span class="hn">${h + 1}</span>${hand.short}`;
@@ -561,6 +561,106 @@
       `<td></td></tr></tfoot>`;
 
     $('sheet-table').innerHTML = `${head}<tbody>${rows}</tbody>${foot}`;
+    drawChart();
+  }
+
+  // Running totals, hand by hand, one line per player. Zero is at the top
+  // and points pull a line down, the same way round as the standings.
+  let chart = null;
+
+  function drawChart() {
+    const box = $('sheet-chart');
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!state || w < 120 || h < 90) return;
+
+    const n = state.scores.length;
+    const pad = { l: 34, r: 14, t: 8, b: 24 };
+    const lines = PLAYERS.map((_, p) => {
+      let sum = 0;
+      return [0, ...state.scores.map(row => (sum += row[p]))];
+    });
+    const { scale, step } = chartScale(lines.map(line => line[n]));
+    const x = i => pad.l + (w - pad.l - pad.r) * i / HANDS.length;
+    const y = v => pad.t + (h - pad.t - pad.b) * v / scale;
+    const at = (i, v) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+
+    let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" ` +
+      `aria-label="Running totals after each hand; the table beside it has the same numbers">`;
+    for (let v = 0; v <= scale; v += step) {
+      svg += `<line class="g${v ? '' : ' zero'}" x1="${pad.l}" x2="${w - pad.r}" y1="${y(v)}" y2="${y(v)}"/>` +
+        `<text x="${pad.l - 8}" y="${y(v)}" dy=".35em" text-anchor="end">${v}</text>`;
+    }
+    svg += `<text x="${pad.l - 8}" y="${h - 5}" text-anchor="end">hand</text>`;
+    HANDS.forEach((_, i) => {
+      svg += `<text${i < n ? '' : ' class="todo"'} x="${x(i + 1)}" y="${h - 5}" text-anchor="middle">${i + 1}</text>`;
+    });
+
+    if (!n) {
+      svg += `<text class="empty" x="${x(HANDS.length / 2)}" y="${y(scale / 2)}" text-anchor="middle">The first hand draws here</text>`;
+    } else {
+      lines.forEach((line, p) => {
+        svg += `<polyline class="ln s${p}" pathLength="1" points="${line.map((v, i) => at(i, v)).join(' ')}"/>`;
+      });
+      // Markers last, so a line never crosses another player's latest total.
+      // Players level on points sit side by side instead of hiding each other.
+      lines.forEach((line, p) => {
+        const level = lines.map((other, q) => (other[n] === line[n] ? q : -1)).filter(q => q >= 0);
+        const nudge = (level.indexOf(p) - (level.length - 1) / 2) * 8;
+        svg += `<circle class="dot s${p}" cx="${x(n) + nudge}" cy="${y(line[n])}" r="4.5"/>`;
+      });
+      svg += `<g class="hover"><line y1="${pad.t}" y2="${h - pad.b}"/>` +
+        lines.map((_, p) => `<circle class="dot s${p}" r="4.5"/>`).join('') + `</g>`;
+    }
+    box.innerHTML = `${svg}</svg><div class="tip" hidden></div>`;
+    chart = n ? { n, lines, x, y, w } : null;
+  }
+
+  // Touch or hover a hand to read every player's total after it.
+  function chartHover(e) {
+    if (!chart) return;
+    const box = $('sheet-chart');
+    const px = e.clientX - box.getBoundingClientRect().left;
+    const span = chart.x(1) - chart.x(0);
+    const i = Math.max(0, Math.min(chart.n, Math.round((px - chart.x(0)) / span)));
+    const group = box.querySelector('.hover');
+    group.classList.add('on');
+    const rule = group.querySelector('line');
+    rule.setAttribute('x1', chart.x(i));
+    rule.setAttribute('x2', chart.x(i));
+    group.querySelectorAll('circle').forEach((dot, p) => {
+      dot.setAttribute('cx', chart.x(i));
+      dot.setAttribute('cy', chart.y(chart.lines[p][i]));
+    });
+
+    const tip = box.querySelector('.tip');
+    tip.textContent = '';
+    const head = document.createElement('div');
+    head.className = 'tip-head';
+    head.textContent = i ? `After hand ${i}` : 'Start';
+    tip.append(head);
+    PLAYERS.forEach((player, p) => {
+      const row = document.createElement('div');
+      row.className = 'tip-row';
+      const key = document.createElement('i');
+      key.className = `lkey s${p}`;
+      const name = document.createElement('span');
+      name.textContent = player.name;
+      const value = document.createElement('b');
+      value.textContent = chart.lines[p][i];
+      row.append(key, name, value);
+      tip.append(row);
+    });
+    tip.hidden = false;
+    const left = chart.x(i) + 12;
+    tip.style.left = `${left + tip.offsetWidth > chart.w ? chart.x(i) - 12 - tip.offsetWidth : left}px`;
+  }
+
+  function chartLeave() {
+    const box = $('sheet-chart');
+    const group = box.querySelector('.hover');
+    if (group) group.classList.remove('on');
+    const tip = box.querySelector('.tip');
+    if (tip) tip.hidden = true;
   }
 
   function openSheet() {
@@ -661,6 +761,10 @@
     e.preventDefault();
   });
 
+  $('sheet-chart').addEventListener('pointermove', chartHover);
+  $('sheet-chart').addEventListener('pointerdown', chartHover);
+  $('sheet-chart').addEventListener('pointerleave', chartLeave);
+  new ResizeObserver(drawChart).observe($('sheet-chart'));
   new ResizeObserver(fitHand).observe($('stage'));
   if (document.fonts) document.fonts.ready.then(fitHand);
 
