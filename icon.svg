@@ -1,32 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Onze is French for eleven: a card no deck has. -->
   <defs>
-    <radialGradient id="glow" cx="50%" cy="0%" r="90%">
-      <stop offset="0" stop-color="#7c6af7" stop-opacity=".4"/>
-      <stop offset="1" stop-color="#7c6af7" stop-opacity="0"/>
-    </radialGradient>
-    <rect id="card" x="181" y="62" width="150" height="214" rx="16" fill="#fcfcfe" stroke="#000" stroke-opacity=".45" stroke-width="3"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a86ff"/>
+      <stop offset="1" stop-color="#4b36c9"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="#0d0d0f"/>
-  <rect width="512" height="512" fill="url(#glow)"/>
-  <g transform="rotate(-21 256 600)">
-    <use href="#card"/>
-    <path transform="translate(228 84) scale(.56)" fill="#17171b" d="M50 5C80 31 94 46 94 62c0 13-10 21-21 21-8 0-15-4-19-11 1 10 4 18 10 24H36c6-6 9-14 10-24-4 7-11 11-19 11C16 83 6 75 6 62 6 46 20 31 50 5Z"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="rotate(-24 256 470)">
+    <rect x="136" y="108" width="240" height="330" rx="34" fill="#17171b"/>
   </g>
-  <g transform="rotate(-7 256 600)">
-    <use href="#card"/>
-    <path transform="translate(228 84) scale(.56)" fill="#df3338" d="M50 90C20 64 6 48 6 31 6 17 17 8 28 8c10 0 18 6 22 14 4-8 12-14 22-14 11 0 22 9 22 23 0 17-14 33-44 59Z"/>
+  <g transform="rotate(20 256 470)">
+    <rect x="136" y="108" width="240" height="330" rx="34" fill="#ff5a4e"/>
   </g>
-  <g transform="rotate(7 256 600)">
-    <use href="#card"/>
-    <g transform="translate(228 84) scale(.56)" fill="#17171b">
-      <circle cx="50" cy="27" r="20"/><circle cx="27" cy="58" r="20"/><circle cx="73" cy="58" r="20"/><circle cx="50" cy="50" r="12"/>
-      <path d="M50 52c0 24-5 36-16 44h32C55 88 50 76 50 52Z"/>
+  <g transform="rotate(-4 256 300)">
+    <rect x="126" y="122" width="260" height="346" rx="36" fill="#fff"/>
+    <!-- 11, both ways up -->
+    <g fill="#17171b">
+      <path id="one" d="M160 150h22v62h-18v-40l-14 7v-19Z"/>
+      <path d="M192 150h22v62h-18v-40l-14 7v-19Z" transform="translate(4 0)"/>
     </g>
+    <g fill="#17171b" transform="rotate(180 256 295)">
+      <path d="M160 150h22v62h-18v-40l-14 7v-19Z"/>
+      <path d="M192 150h22v62h-18v-40l-14 7v-19Z" transform="translate(4 0)"/>
+    </g>
+    <!-- a wink, an open eye, rosy cheeks and a grin with its tongue out -->
+    <path d="M182 282q20-24 42 0" fill="none" stroke="#17171b" stroke-width="13" stroke-linecap="round"/>
+    <ellipse cx="309" cy="275" rx="17" ry="22" fill="#17171b"/>
+    <circle cx="315" cy="267" r="6.5" fill="#fff"/>
+    <circle cx="176" cy="318" r="17" fill="#ff5a4e" opacity=".35"/>
+    <circle cx="338" cy="318" r="17" fill="#ff5a4e" opacity=".35"/>
+    <path d="M200 322h114c0 40-24 64-57 64s-57-24-57-64Z" fill="#17171b"/>
+    <path d="M232 366c0-14 12-22 26-22s26 8 26 22v18c0 16-11 26-26 26s-26-10-26-26Z" fill="#ff5a4e"/>
+    <path d="M258 352v34" stroke="#c93b33" stroke-width="5" stroke-linecap="round"/>
   </g>
-  <g transform="rotate(21 256 600)">
-    <use href="#card"/>
-    <path transform="translate(228 84) scale(.56)" fill="#df3338" d="M50 4c8 18 19 32 34 46-15 14-26 28-34 46-8-18-19-32-34-46C31 36 42 22 50 4Z"/>
+  <!-- crown, knocked askew -->
+  <g transform="rotate(14 300 120) translate(196 24) scale(2.05)">
+    <path d="M10 56 5 18l24 18L50 6l21 30 24-18-5 38Z" fill="#f5c518" stroke="#17171b" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="9" y="54" width="82" height="13" rx="4" fill="#f5c518" stroke="#17171b" stroke-width="4"/>
+    <circle cx="50" cy="42" r="5.5" fill="#ff5a4e"/>
   </g>
-  <text x="256" y="436" text-anchor="middle" font-family="'JetBrains Mono', Menlo, monospace" font-weight="800" font-size="208"
-        fill="#7c6af7" stroke="#0d0d0f" stroke-width="26" stroke-linejoin="round" paint-order="stroke fill">ONS</text>
 </svg>

@@ -1,7 +1,7 @@
 {
-  "name": "Ons",
-  "short_name": "Ons",
-  "description": "Score keeper for family games of Ons.",
+  "name": "Onze",
+  "short_name": "Onze",
+  "description": "Score keeper for family games of Onze.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

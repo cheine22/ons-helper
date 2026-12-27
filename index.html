@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ons</title>
-<meta name="description" content="Score keeper for family games of Ons.">
+<title>Onze</title>
+<meta name="description" content="Score keeper for family games of Onze.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ons">
+<meta name="apple-mobile-web-app-title" content="Onze">
 <script>
   // A home-screen web app (html.app): on an iPad the page keeps clear of the
   // top edge, which iPadOS blurs (--top-buf in styles.css).
@@ -24,8 +24,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- Raise ?v= on both files with every change: browsers keep the old ones for ten minutes otherwise. -->
-<link rel="stylesheet" href="styles.css?v=6">
-<script src="app.js?v=6" defer></script>
+<link rel="stylesheet" href="styles.css?v=7">
+<script src="app.js?v=7" defer></script>
 </head>
 <body>
 
@@ -62,11 +62,15 @@
   <div class="landing-inner">
     <div class="logo">
       <div class="fan hero-fan" id="hero-fan" aria-hidden="true"></div>
-      <h1 class="wordmark" id="wordmark">ONS</h1>
+      <h1 class="wordmark" id="wordmark">ONZE</h1>
     </div>
     <div class="landing-copy">
-      <p class="tagline">Seven hands <i></i> Four players <i></i> One winner</p>
+      <p class="tagline">Seven hands <i></i> Four to six players <i></i> One winner</p>
       <button class="btn btn-primary btn-xl" id="start-game" type="button">Start Game</button>
+      <div class="landing-more">
+        <button class="link" id="open-players" type="button">Other Players</button>
+        <button class="link" id="open-record" type="button" hidden>Game Record</button>
+      </div>
     </div>
   </div>
   <p class="sig">made by cole and claude · 2026 · <span class="awake-on">screen stays on</span><span class="awake-off">tap to keep the screen on</span><i class="awake-dot"></i></p>
@@ -75,7 +79,7 @@
 <!-- 2 · Game -->
 <section class="screen" id="game" aria-label="Current hand">
   <header class="topbar">
-    <span class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#s-spade"/></svg>ONS<i class="awake-dot" title="Green while the screen is being kept awake"></i></span>
+    <span class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#s-spade"/></svg>ONZE<i class="awake-dot" title="Green while the screen is being kept awake"></i></span>
     <ol class="pips" id="pips"></ol>
     <div class="top-actions">
       <button class="link" id="open-sheet" type="button">Score Sheet</button>
@@ -107,10 +111,12 @@
     <p class="eyebrow" id="st-eyebrow"></p>
     <h2 class="st-title" id="st-title" aria-live="polite">&nbsp;</h2>
     <p class="st-sub" id="st-sub">&nbsp;</p>
+    <div class="ladder" id="ladder"></div>
   </header>
   <div class="race" id="race"></div>
   <footer class="st-foot">
     <button class="btn" id="st-sheet" type="button">Score Sheet</button>
+    <button class="btn" id="st-record" type="button" hidden>Game Record</button>
     <button class="btn btn-primary" id="st-next" type="button">Deal Next Hand</button>
   </footer>
 </section>
@@ -159,6 +165,7 @@
         <h3 class="panel-title" id="sheet-title">Score Sheet</h3>
       </div>
       <div class="panel-actions">
+        <button class="btn" id="sheet-delete" type="button" hidden>Delete</button>
         <button class="btn" id="sheet-close" type="button">Close</button>
       </div>
     </header>
@@ -172,11 +179,59 @@
   </div>
 </dialog>
 
-<!-- End-game confirmation -->
+<!-- Other players -->
+<dialog class="modal" id="roster" aria-labelledby="roster-title">
+  <div class="panel roster-panel">
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">Up to six</p>
+        <h3 class="panel-title" id="roster-title">Who's playing?</h3>
+      </div>
+      <div class="panel-actions">
+        <button class="btn" id="players-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="players-start" type="button">Start Game</button>
+      </div>
+    </header>
+    <div class="names" id="names"></div>
+    <div class="names-more">
+      <button class="btn" id="players-add" type="button">Add Player</button>
+      <button class="btn" id="players-last" type="button" hidden></button>
+    </div>
+    <p class="fine" id="roster-note" hidden>Only games with Dad, Mom, Cole and Cece go in the game record.</p>
+  </div>
+</dialog>
+
+<!-- The family's game record -->
+<dialog class="modal" id="record" aria-labelledby="record-title">
+  <div class="panel record-panel">
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow" id="record-eyebrow"></p>
+        <h3 class="panel-title" id="record-title">Game Record</h3>
+      </div>
+      <div class="panel-actions">
+        <button class="btn" id="record-copy" type="button">Copy Games</button>
+        <button class="btn" id="record-add" type="button">Add Games</button>
+        <button class="btn" id="record-close" type="button">Close</button>
+      </div>
+    </header>
+    <ul class="tally" id="tally"></ul>
+    <ul class="facts" id="facts"></ul>
+    <table class="sheet-table record-table" id="record-table"></table>
+    <p class="fine" id="facts-note"></p>
+    <p class="fine" id="record-note" role="status"></p>
+    <form class="signin" id="signin" hidden>
+      <input type="password" id="passcode" aria-label="Family passcode" placeholder="Family passcode" autocomplete="current-password">
+      <button class="btn btn-primary" type="submit">Sign In</button>
+    </form>
+  </div>
+</dialog>
+
+<!-- Confirmations: ending a game, deleting one from the record -->
 <dialog class="modal modal-small" id="confirm" aria-labelledby="confirm-title">
   <div class="panel confirm-panel">
     <h3 class="panel-title" id="confirm-title">End this game?</h3>
-    <p class="panel-text">The scores so far will be cleared.</p>
+    <p class="panel-text" id="confirm-text">The scores so far will be cleared.</p>
     <div class="panel-actions">
       <button class="btn" id="confirm-no" type="button">Keep Playing</button>
       <button class="btn btn-danger" id="confirm-yes" type="button">End Game</button>
@@ -184,8 +239,23 @@
   </div>
 </dialog>
 
+<!-- Games as text, in or out -->
+<dialog class="modal" id="paste" aria-labelledby="paste-title">
+  <div class="panel">
+    <header class="panel-head">
+      <h3 class="panel-title" id="paste-title">Add Games</h3>
+      <div class="panel-actions">
+        <button class="btn" id="paste-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="paste-add" type="button">Add</button>
+      </div>
+    </header>
+    <textarea id="paste-text" rows="5" aria-label="Games as text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="fine" id="paste-note" role="status"></p>
+  </div>
+</dialog>
+
 <div class="fx" id="fx" aria-hidden="true"></div>
 
-<noscript><p class="noscript">Ons needs JavaScript to keep score.</p></noscript>
+<noscript><p class="noscript">Onze needs JavaScript to keep score.</p></noscript>
 </body>
 </html>

@@ -1,6 +1,7 @@
-/* Ons — family score keeper.
-   One game at a time, kept in this browser's localStorage so a reload picks
-   up where the table left off. No server, no dependencies. */
+/* Onze — family score keeper.
+   The game in play and the record of finished family games are kept in this
+   browser's localStorage. Served by server.py, the record is also saved
+   there, for every device that has the family passcode. No dependencies. */
 (() => {
   'use strict';
 
@@ -10,19 +11,47 @@
   // the lowest total is ahead. Set to false if the highest total should win.
   const LOW_SCORE_WINS = true;
 
-  const STORAGE_KEY = 'ons.game.v1';
+  const GAME_KEY = 'onze.game';
+  const OLD_GAME_KEY = 'ons.game.v1'; // before the name was spelled right
+  const RECORD_KEY = 'onze.record';
+  const GROUP_KEY = 'onze.group';
   const MAX_DIGITS = 3;
 
   const S = 'spade', H = 'heart', D = 'diamond', C = 'club';
   const SUITS = [S, H, D, C];
 
-  // Always listed in this order.
-  const PLAYERS = [
-    { name: 'Dad', rank: 'K', suit: S },
-    { name: 'Mom', rank: 'Q', suit: H },
-    { name: 'Cole', rank: 'J', suit: C },
-    { name: 'Cece', rank: 'A', suit: D },
-  ];
+  // Every game starts with the family, always in this order. Other players
+  // can be named instead, and up to two more added; those games are played
+  // the same way but stay out of the record.
+  const FAMILY = ['Dad', 'Mom', 'Cole', 'Cece'];
+  const MAX_PLAYERS = 6;
+  const MAX_NAME = 10;
+  const FAMILY_CARDS = { Dad: ['K', S], Mom: ['Q', H], Cole: ['2', C], Cece: ['7', D] };
+  const NUMBERS = ['2', '3', '4', '5', '6', '7', '8', '9', '10'];
+
+  const seat = (names, cards) => names.map((name, i) => ({ name, rank: cards[i][0], suit: cards[i][1] }));
+  const isFamily = names => names.join('\n') === FAMILY.join('\n');
+
+  // A card for each name. The family keep theirs; anyone else gets a random
+  // number card, never a face card and never one already on the table.
+  // `held` is the cards already given out, kept where they still fit.
+  function dealCards(names, held = []) {
+    const used = new Set(Object.values(FAMILY_CARDS).map(String));
+    const mine = new Set();
+    return names.map((name, i) => {
+      if (Object.hasOwn(FAMILY_CARDS, name) && !mine.has(name)) {
+        mine.add(name);
+        return FAMILY_CARDS[name];
+      }
+      const free = NUMBERS.flatMap(rank => SUITS.map(suit => [rank, suit])).filter(card => !used.has(String(card)));
+      const card = free.find(c => String(c) === String(held[i])) || free[Math.floor(Math.random() * free.length)];
+      used.add(String(card));
+      return card;
+    });
+  }
+
+  // The players of the game in hand.
+  let players = seat(FAMILY, dealCards(FAMILY));
 
   // The seven hands: what each player has to lay down.
   const HANDS = [
@@ -41,18 +70,25 @@
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isRed = suit => suit === H || suit === D;
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const ordinal = n => ['1st', '2nd', '3rd', '4th'][n - 1];
+  const ordinal = n => ['1st', '2nd', '3rd', '4th', '5th', '6th'][n - 1];
+  const count = n => ['zero', 'one', 'two', 'three', 'four', 'five', 'six'][n];
+
+  // Names are typed in, so they are escaped wherever they go into markup.
+  const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
   const suitSvg = (suit, cls = '') =>
     `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${suit}"/></svg>`;
 
   const crownSvg = '<svg class="crown" viewBox="0 0 100 72" aria-hidden="true"><use href="#crown"/></svg>';
 
+  // Where the pips sit on the number cards the landing page draws.
+  const PIPS = { 2: [[50, 20], [50, 80]], 7: [[33, 20], [67, 20], [50, 35], [33, 50], [67, 50], [33, 80], [67, 80]] };
+
   function cardHTML(rank, suit, style) {
     const idx = `<b${rank === '10' ? ' class="ten"' : ''}>${rank}</b>${suitSvg(suit)}`;
-    const middle = 'JQK'.includes(rank)
-      ? `<span class="face"><b>${rank}</b>${suitSvg(suit)}</span>`
-      : suitSvg(suit, rank === 'A' ? 'pip ace' : 'pip');
+    const middle = PIPS[rank]
+      ? PIPS[rank].map(([x, y]) => `<span class="spot${y > 50 ? ' down' : ''}" style="left:${x}%;top:${y}%">${suitSvg(suit)}</span>`).join('')
+      : `<span class="face"><b>${rank}</b>${suitSvg(suit)}</span>`;
     return `<div class="card${isRed(suit) ? ' red' : ''}" style="${style}">` +
       `<span class="idx">${idx}</span>${middle}<span class="idx btm">${idx}</span></div>`;
   }
@@ -61,37 +97,64 @@
     `<span class="pcard${isRed(p.suit) ? ' red' : ''}"><b>${p.rank}</b>${suitSvg(p.suit)}</span>`;
 
   function nameList(indexes) {
-    const names = indexes.map(i => PLAYERS[i].name);
+    const names = indexes.map(i => players[i].name);
     if (names.length < 2) return names[0] || '';
     return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
   }
 
   /* ---------- Saved game ---------- */
 
-  // state: { v: 1, startedAt, scores: [[dad, mom, cole, cece], ...] }
+  // state: { startedAt, players: [name, ...], cards: [[rank, suit], ...], scores: [[points, ...], ...] }
   // The hand in play is scores.length; seven rows means the game is over.
+  const isPoints = n => Number.isInteger(n) && n >= 0 && n < 10000;
   let state = loadState();
+  setPlayers(state ? state.players : FAMILY, state ? state.cards : []);
 
-  function loadState() {
+  function isRows(rows, width) {
+    return Array.isArray(rows) && rows.length <= HANDS.length &&
+      rows.every(row => Array.isArray(row) && row.length === width && row.every(isPoints));
+  }
+
+  function read(key) {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      const ok = saved && saved.v === 1 && Array.isArray(saved.scores) &&
-        saved.scores.length <= HANDS.length &&
-        saved.scores.every(row => Array.isArray(row) && row.length === PLAYERS.length &&
-          row.every(n => Number.isInteger(n) && n >= 0));
-      return ok ? saved : null;
+      return JSON.parse(localStorage.getItem(key));
     } catch {
       return null;
     }
   }
 
-  function saveState() {
+  function write(key, value) {
     try {
-      if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      else localStorage.removeItem(STORAGE_KEY);
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
     } catch {
       // Private browsing or a full disk: the game still works, it just won't survive a reload.
     }
+  }
+
+  function loadState() {
+    const saved = read(GAME_KEY) || read(OLD_GAME_KEY);
+    if (!saved) return null;
+    const names = saved.players || FAMILY; // games from before names could change
+    const ok = Array.isArray(names) && names.length >= FAMILY.length && names.length <= MAX_PLAYERS &&
+      names.every(name => typeof name === 'string' && name) && isRows(saved.scores, names.length);
+    return ok ? { ...saved, players: names, cards: dealCards(names, saved.cards || []) } : null;
+  }
+
+  function saveState() {
+    write(GAME_KEY, state);
+    write(OLD_GAME_KEY, null);
+  }
+
+  // Seats the players, and tells the styles how many there are and whether
+  // any name is long.
+  function setPlayers(names, cards) {
+    players = seat(names, dealCards(names, cards));
+    const root = document.documentElement;
+    root.style.setProperty('--np', names.length);
+    root.dataset.many = names.length > FAMILY.length ? 'on' : 'off';
+    root.dataset.long = names.some(name => name.length > 5) ? 'on' : 'off';
+    buildFields();
   }
 
   /* ---------- Scoring ---------- */
@@ -100,7 +163,7 @@
 
   // Totals after the first `count` hands, optionally leaving one hand out.
   function totalsAfter(count, skip = -1) {
-    return PLAYERS.map((_, p) =>
+    return players.map((_, p) =>
       state.scores.slice(0, count).reduce((sum, row, h) => sum + (h === skip ? 0 : row[p]), 0));
   }
 
@@ -130,16 +193,62 @@
   /* ---------- 1 · Landing ---------- */
 
   function showLanding() {
-    $('hero-fan').innerHTML = PLAYERS
+    $('hero-fan').innerHTML = seat(FAMILY, dealCards(FAMILY))
       .map((p, i) => cardHTML(p.rank, p.suit, `--rot:${(i - 1.5) * 14}deg;--n:${i}`))
       .join('');
     show('landing');
   }
 
-  function startGame() {
-    state = { v: 1, startedAt: Date.now(), scores: [] };
+  function startGame(names, held = []) {
+    const cards = dealCards(names, held);
+    setPlayers(names, cards);
+    state = { startedAt: Date.now(), players: names, cards, scores: [] };
     saveState();
     showGame();
+  }
+
+  /* ---------- Other players ---------- */
+
+  // The names being typed; blank ones become "Player 5" and so on.
+  let group = [];
+  let groupCards = [];
+
+  function openPlayers() {
+    group = [...FAMILY];
+    groupCards = dealCards(Array(MAX_PLAYERS).fill(''));
+    renderPlayers();
+    const last = lastGroup();
+    $('players-last').hidden = !last;
+    if (last) $('players-last').textContent = `Use ${last[0]}, ${last[1]}…`;
+    openDialog($('roster'));
+  }
+
+  function lastGroup() {
+    const names = read(GROUP_KEY);
+    const ok = Array.isArray(names) && names.length >= FAMILY.length && names.length <= MAX_PLAYERS &&
+      names.every(name => typeof name === 'string' && name);
+    return ok ? names : null;
+  }
+
+  const trimmed = () => group.map(name => name.trim().slice(0, MAX_NAME));
+  const groupSeats = () => seat(group, dealCards(trimmed(), groupCards));
+
+  function renderPlayers() {
+    const seats = groupSeats();
+    $('names').innerHTML = group.map((name, i) =>
+      `<label class="name">${pcardHTML(seats[i])}` +
+      `<input type="text" data-name="${i}" value="${esc(name)}" maxlength="${MAX_NAME}" placeholder="Player ${i + 1}" ` +
+      `aria-label="Player ${i + 1}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">` +
+      (i >= FAMILY.length ? `<button class="drop" type="button" data-drop="${i}" aria-label="Remove player ${i + 1}">×</button>` : '') +
+      '</label>').join('');
+    $('players-add').disabled = group.length >= MAX_PLAYERS;
+  }
+
+  function startWithGroup() {
+    const names = trimmed().map((name, i) => name || `Player ${i + 1}`);
+    if (!isFamily(names)) write(GROUP_KEY, names);
+    closeDialog($('roster'));
+    startGame(names, groupCards);
   }
 
   /* ---------- 2 · Game ---------- */
@@ -162,9 +271,9 @@
     // The hand is the picture: "2 SETS + 1 RUN", nothing else.
     const el = $('hand');
     el.setAttribute('aria-label', hand.title);
-    el.innerHTML = hand.parts.map(([count, word], i) =>
+    el.innerHTML = hand.parts.map(([number, word], i) =>
       (i ? '<span class="plus" aria-hidden="true">+</span>' : '') +
-      `<span class="part" style="--n:${i}" aria-hidden="true"><b>${count}</b>${word}</span>`
+      `<span class="part" style="--n:${i}" aria-hidden="true"><b>${number}</b>${word}</span>`
     ).join('');
     fitHand();
     renderTiles();
@@ -203,30 +312,30 @@
     const last = state.scores[n - 1];
     const allLevel = places.every(p => p === 1);
 
-    $('players').innerHTML = PLAYERS.map((p, i) => {
+    $('players').innerHTML = players.map((p, i) => {
       const leader = n > 0 && !allLevel && places[i] === 1;
       const meta = n === 0 ? 'Ready' : `<span>${allLevel ? 'Level' : ordinal(places[i])}</span><span>+${last[i]}</span>`;
       return `<li class="ptile${leader ? ' leader' : ''}">${crownSvg}${pcardHTML(p)}` +
-        `<span class="pwho"><span class="pname">${p.name}</span><span class="pmeta">${meta}</span></span>` +
+        `<span class="pwho"><span class="pname">${esc(p.name)}</span><span class="pmeta">${meta}</span></span>` +
         `<span class="ptotal">${totals[i]}</span></li>`;
     }).join('');
   }
 
   /* ---------- Score entry ---------- */
 
-  const entry = { hand: 0, values: ['', '', '', ''], active: 0, fresh: true, base: [0, 0, 0, 0] };
+  const entry = { hand: 0, values: [], active: 0, fresh: true, base: [] };
 
   function buildFields() {
-    $('fields').innerHTML = PLAYERS.map((p, i) =>
+    $('fields').innerHTML = players.map((p, i) =>
       `<button class="field" type="button" data-field="${i}">${pcardHTML(p)}` +
-      `<span class="fname">${p.name}</span><span class="fsum"></span><span class="fval"></span></button>`
+      `<span class="fname">${esc(p.name)}</span><span class="fsum"></span><span class="fval"></span></button>`
     ).join('');
   }
 
   function openEntry(handIndex) {
     const existing = state.scores[handIndex];
     entry.hand = handIndex;
-    entry.values = existing ? existing.map(String) : PLAYERS.map(() => '');
+    entry.values = existing ? existing.map(String) : players.map(() => '');
     entry.base = totalsAfter(state.scores.length, handIndex);
     entry.active = 0;
     entry.fresh = true;
@@ -244,7 +353,7 @@
     document.querySelectorAll('#fields .field').forEach((field, i) => {
       const value = entry.values[i];
       field.classList.toggle('active', i === entry.active);
-      field.setAttribute('aria-label', `${PLAYERS[i].name}: ${value === '' ? 'no score yet' : value}`);
+      field.setAttribute('aria-label', `${players[i].name}: ${value === '' ? 'no score yet' : value}`);
       field.querySelector('.fsum').textContent = `Total ${entry.base[i] + (Number(value) || 0)}`;
       const val = field.querySelector('.fval');
       val.textContent = value === '' ? '–' : value;
@@ -258,11 +367,11 @@
     const save = $('entry-save');
     save.disabled = !complete;
     save.classList.toggle('ready', complete);
-    $('key-next').textContent = complete && entry.active === PLAYERS.length - 1 ? 'Done' : 'Next';
+    $('key-next').textContent = complete && entry.active === players.length - 1 ? 'Done' : 'Next';
   }
 
   function setActiveField(i) {
-    entry.active = (i + PLAYERS.length) % PLAYERS.length;
+    entry.active = (i + players.length) % players.length;
     entry.fresh = true;
     renderEntry();
   }
@@ -283,7 +392,7 @@
   }
 
   function advanceField() {
-    const last = PLAYERS.length - 1;
+    const last = players.length - 1;
     if (entry.active === last) {
       if (entryComplete()) return commitEntry();
       return setActiveField(entry.values.findIndex(v => v === ''));
@@ -296,21 +405,37 @@
     const row = entry.values.map(Number);
     const isNewHand = entry.hand >= state.scores.length;
     state.scores[entry.hand] = row;
+    if (isOver()) recordGame();
     saveState();
     closeDialog($('entry'));
 
     if (isNewHand) return showStandings(true);
 
     // A correction: refresh whatever is on screen underneath.
-    if ($('sheet').open) renderSheet();
+    if ($('sheet').open) renderSheet(currentGame());
     if (current === 'standings') showStandings(false);
     else renderTiles();
   }
 
   /* ---------- 3 · Standings ---------- */
 
-  // Headlines play on the names. take: moving into the lead; hold: staying
-  // there; win: the final result; last: alone at the back.
+  // Headlines play on the names. Mid-game or at the end:
+  //   take, hold   moving into the lead, staying there
+  //   win          the final result
+  //   coup         going out while every other player is caught with more than 50
+  //   ouch         the hand's biggest score, 60 or more
+  //   last         alone at the back, whatever the gap
+  // and at the back with hands still to play, by points behind the leader:
+  //   chase        under 100: unlikely, but in reach
+  //   miracle      100 to 174: needs a miracle
+  //   gone         175 or more: out of reach. Nothing short of this says so.
+  // ANYONE's lines are for every player, write-in names included. {name},
+  // {gap} (behind the leader) and {points} (this hand) are filled in.
+  const COUP_OVER = 50;
+  const OUCH_FROM = 60;
+  const MIRACLE_FROM = 100;
+  const GONE_FROM = 175;
+
   const QUIPS = {
     Dad: {
       take: ["Who's your daddy?", 'Father knows best', 'Dad grabs the wheel'],
@@ -322,7 +447,8 @@
       take: ["Mom's the bomb", 'Mamma mia, Mom leads!', 'Mother knows best'],
       hold: ["Don't mess with Mom", 'Mom means business', "Mom's still the boss"],
       win: ['Mamma mia! Mom wins!', "Mom's the bomb. Mom wins!", 'Mother knows best. Mom wins!'],
-      last: ["Mom's the word at the back", 'Mom is plotting a comeback', 'Mom is just being polite'],
+      last: ["Mom's the word at the back", 'Mom is just being polite'],
+      chase: ['Mom is plotting a comeback'],
     },
     Cole: {
       take: ['Cole on a roll', 'King Cole takes over', 'Cole is heating up'],
@@ -334,47 +460,90 @@
       take: ['Cece says see ya', 'Easy peasy, Cece', 'Cece sees the top'],
       hold: ['Cece la vie', "Can't catch Cece", 'Cece you at the finish'],
       win: ['Cece la vie! Cece wins!', 'See ya! Cece wins!', 'Easy peasy. Cece wins!'],
-      last: ['Cece sees trouble', 'Cece needs a miracle', 'Cece is saving the best for last'],
+      last: ['Cece sees trouble'],
+      chase: ['Cece is saving the best for last'],
     },
   };
 
-  // The same scores always give the same line, so a reload doesn't reshuffle it.
-  const quip = (player, kind, seed, fallback) => {
-    const lines = (QUIPS[PLAYERS[player].name] || {})[kind];
-    return lines ? lines[seed % lines.length] : fallback;
+  const ANYONE = {
+    coup: ["Coup d'état by {name}!"],
+    miracle: ['{name} needs a miracle'],
   };
 
-  function headline(n, now, before) {
+  // The same scores always give the same line, so a reload doesn't reshuffle it.
+  function quip(player, kinds, seed, facts = {}) {
+    const { name } = players[player];
+    const own = Object.hasOwn(QUIPS, name) ? QUIPS[name] : {};
+    const lines = kinds.flatMap(kind => [...(own[kind] || []), ...(ANYONE[kind] || [])]);
+    if (!lines.length) return '';
+    return lines[seed % lines.length].replace(/\{(\w+)\}/g, (_, key) => ({ name, ...facts })[key]);
+  }
+
+  // Going out while catching everyone else with more than 50: who, or -1.
+  function coupBy(row) {
+    const out = row.indexOf(0);
+    return LOW_SCORE_WINS && out >= 0 && row.every((points, i) => i === out || points > COUP_OVER) ? out : -1;
+  }
+
+  function headline(n, now, before, gained) {
     const final = n >= HANDS.length;
     const places = placesOf(now);
     const leaders = leadersOf(now);
     const seed = n + now.reduce((a, b) => a + b, 0);
-    if (leaders.length === PLAYERS.length) {
+    const coup = coupBy(gained);
+    const coupLine = coup < 0 ? '' : quip(coup, ['coup'], seed);
+    if (leaders.length === players.length) {
       return final
-        ? { title: 'A four-way tie!', sub: 'Nothing for it but a rematch' }
-        : { title: 'All square', sub: 'Nothing between the four of you' };
+        ? { title: `A ${count(players.length)}-way tie!`, sub: 'Nothing for it but a rematch' }
+        : { title: 'All square', sub: `Nothing between the ${count(players.length)} of you` };
     }
-    const chasers = places.map((p, i) => (p === leaders.length + 1 ? i : -1)).filter(i => i >= 0);
-    const gap = Math.abs(now[chasers[0]] - now[leaders[0]]);
     const names = nameList(leaders);
     const solo = leaders.length === 1;
     const held = n > 1 && leadersOf(before).join() === leaders.join();
 
     let title;
-    if (solo) {
+    if (coupLine && !final) {
+      title = coupLine;
+    } else if (solo) {
       const kind = final ? 'win' : held ? 'hold' : 'take';
-      const plain = final ? `${names} wins!` : held ? `${names} stays in front` : `${names} takes the lead!`;
-      title = quip(leaders[0], kind, seed, plain);
+      title = quip(leaders[0], [kind], seed) ||
+        (final ? `${names} wins!` : held ? `${names} stays in front` : `${names} takes the lead!`);
     } else if (final) {
       title = `${names} share the win!`;
     } else {
       title = [`${names} are neck and neck`, `${names} share the lead`, `Nothing between ${names}`][seed % 3];
     }
 
-    const facts = `${names} ${final ? (solo ? 'wins' : 'win') : (solo ? 'leads' : 'lead')} by ${gap} over ${nameList(chasers)}`;
-    const back = places.map((p, i) => (p === PLAYERS.length ? i : -1)).filter(i => i >= 0);
-    const tail = back.length === 1 ? quip(back[0], 'last', seed, '') : '';
-    return { title, sub: tail ? `${facts} · ${tail}` : facts };
+    const asides = [];
+    if (coupLine && final) asides.push(coupLine);
+    const back = places.indexOf(players.length);
+    if (back >= 0) {
+      const gap = Math.abs(now[back] - now[leaders[0]]);
+      const reach = gap < MIRACLE_FROM ? 'chase' : gap < GONE_FROM ? 'miracle' : 'gone';
+      asides.push(quip(back, final ? ['last'] : [reach, 'last'], seed, { gap }));
+    }
+    const worst = Math.max(...gained);
+    const hurt = gained.indexOf(worst);
+    if (worst >= OUCH_FROM && hurt === gained.lastIndexOf(worst) && hurt !== back) {
+      asides.push(quip(hurt, ['ouch'], seed, { points: worst }));
+    }
+    const chasers = places.map((p, i) => (p === leaders.length + 1 ? i : -1)).filter(i => i >= 0);
+    const lead = Math.abs(now[chasers[0]] - now[leaders[0]]);
+    return { title, sub: asides.filter(Boolean).join(' · ') || `${names} ${solo ? 'leads' : 'lead'} by ${lead} over ${nameList(chasers)}` };
+  }
+
+  // The order and the gaps, leader first: Dad –15– Mom –––180––– Cole. The
+  // rules between the names are as long as the gaps are wide.
+  function ladderHTML(totals) {
+    const order = totals.map((_, i) => i).sort((a, b) => (beats(totals[a], totals[b]) ? -1 : beats(totals[b], totals[a]) ? 1 : a - b));
+    const spread = Math.abs(totals[order[order.length - 1]] - totals[order[0]]) || 1;
+    return order.map((p, at) => {
+      const gap = at ? Math.abs(totals[p] - totals[order[at - 1]]) : 0;
+      const rule = at
+        ? `<span class="gap${gap ? '' : ' level'}" style="flex-grow:${(gap / spread).toFixed(3)};--n:${at}"><b>${gap || 'tied'}</b></span>`
+        : '';
+      return `${rule}<span class="rung s${p}">${esc(players[p].name)}</span>`;
+    }).join('');
   }
 
   // Chart depth: a round number of points at or below the lowest card.
@@ -394,7 +563,7 @@
     const placesBefore = n > 1 ? placesOf(before) : null;
     const leaders = places.every(p => p === 1) ? [] : leadersOf(now);
     const { scale, step } = chartScale(now);
-    const { title, sub } = headline(n, now, before);
+    const { title, sub } = headline(n, now, before, gained);
     const screen = $('standings');
     const play = animate && !reduceMotion;
 
@@ -403,11 +572,15 @@
       : `After Hand ${n} · ${plural(HANDS.length - n, 'hand')} to play`;
     $('st-title').textContent = title;
     $('st-sub').textContent = sub;
+    $('ladder').innerHTML = ladderHTML(now);
     $('st-next').textContent = final ? 'New Game' : `Deal Hand ${n + 1}`;
+    $('st-record').hidden = !recordMode || !final || !isFamily(state.players);
 
     // A word on the hand just played: who went out, who took the worst of it.
     const worst = gained.reduce((a, b) => (beats(a, b) ? b : a));
+    const coup = coupBy(gained);
     const tagFor = i => {
+      if (i === coup) return '<em class="tag coup">Coup</em>';
       if (LOW_SCORE_WINS && gained[i] === 0) return '<em class="tag good">Went out</em>';
       if (gained[i] === worst && gained.filter(g => g === worst).length === 1) return '<em class="tag bad">Ouch</em>';
       return '<em class="tag none">&nbsp;</em>';
@@ -418,15 +591,20 @@
       ticks += `<div class="tick${v ? '' : ' zero'}" style="--p:${v / scale}"><span>${v}</span></div>`;
     }
 
-    $('race').innerHTML = `<div class="grid">${ticks}</div>` + PLAYERS.map((p, i) => {
+    // The leader's level, drawn across every column: what is below it is the gap.
+    const par = leaders.length ? now[leaders[0]] / scale : 0;
+    if (leaders.length) ticks += `<div class="par" style="--p:${par}"></div>`;
+
+    $('race').innerHTML = `<div class="grid">${ticks}</div>` + players.map((p, i) => {
       const moved = placesBefore ? placesBefore[i] - places[i] : 0;
       const arrow = moved > 0 ? '<span class="move up">▲</span>' : moved < 0 ? '<span class="move down">▼</span>' : '';
-      return `<div class="lane" style="--c:${i + 2};--i:${i};--p:${(play ? before[i] : now[i]) / scale}">` +
-        `<div class="lane-name"><span>${p.name}</span>${tagFor(i)}</div>` +
-        `<div class="shaft"><div class="faller"><div class="token">${crownSvg}${pcardHTML(p)}` +
+      const back = leaders.length ? Math.abs(now[i] - now[leaders[0]]) : 0;
+      return `<div class="lane s${i}" style="--c:${i + 2};--i:${i};--p:${(play ? before[i] : now[i]) / scale}">` +
+        `<div class="lane-name"><span>${esc(p.name)}</span>${tagFor(i)}</div>` +
+        `<div class="shaft"><i class="ribbon"></i>${back ? `<i class="behind" style="--from:${par};--by:${back / scale}"></i>` : ''}<div class="faller"><div class="token">${crownSvg}${pcardHTML(p)}` +
         `<div class="lane-score"><span class="total">${play ? before[i] : now[i]}</span>` +
         `<span class="slot"><span class="delta">+${gained[i]}</span>` +
-        `<span class="ord">${ordinal(places[i])}${arrow}</span></span></div>` +
+        `<span class="ord">${ordinal(places[i])}${arrow}${back ? `<span class="back">${back} back</span>` : ''}</span></span></div>` +
         `</div></div></div></div>`;
     }).join('');
 
@@ -436,6 +614,7 @@
         lane.classList.remove('moving');
         lane.classList.add('show-ord');
         lane.classList.toggle('leader', leaders.includes(i));
+        lane.classList.toggle('toppled', coup >= 0 && i !== coup);
       });
       screen.classList.add('revealed');
     };
@@ -466,7 +645,11 @@
         const box = lanes[i].querySelector('.pcard').getBoundingClientRect();
         burst(box.left + box.width / 2, box.top + box.height / 2, final ? 26 : 16);
       });
-      if (final && leaders.length) rain(54);
+      if (coup >= 0 && !leaders.includes(coup)) {
+        const box = lanes[coup].querySelector('.pcard').getBoundingClientRect();
+        burst(box.left + box.width / 2, box.top + box.height / 2, 26);
+      }
+      if ((final && leaders.length) || coup >= 0) rain(final ? 54 : 24);
     });
   }
 
@@ -531,28 +714,54 @@
 
   /* ---------- Score sheet ---------- */
 
-  function renderSheet() {
-    const n = state.scores.length;
-    const totals = totalsAfter(n);
-    const leaders = n && !placesOf(totals).every(p => p === 1) ? leadersOf(totals) : [];
+  // What the sheet is showing: { players, scores, totals, live, label, id }.
+  // scores is null for a game whose hands were not kept.
+  let sheet = null;
 
-    $('sheet-eyebrow').textContent = isOver() ? 'Final' : `Hand ${n + 1} of ${HANDS.length} in play`;
+  const currentGame = () => ({
+    players,
+    scores: state.scores,
+    totals: totalsAfter(state.scores.length),
+    live: true,
+    label: isOver() ? 'Final' : `Hand ${state.scores.length + 1} of ${HANDS.length} in play`,
+  });
+
+  const recordedGame = game => ({
+    players: seat(game.players, dealCards(game.players)),
+    scores: game.hands,
+    totals: game.totals,
+    live: false,
+    label: whenPlayed(game.at),
+    id: game.id,
+  });
+
+  function renderSheet(view) {
+    sheet = view;
+    const { players, totals, live } = view;
+    const scores = view.scores || [];
+    const n = scores.length;
+    const known = n || !live;
+    const leaders = known && !placesOf(totals).every(p => p === 1) ? leadersOf(totals) : [];
+
+    $('sheet').classList.toggle('many', players.length > FAMILY.length);
+    $('sheet-eyebrow').textContent = view.label;
+    $('sheet-delete').hidden = live;
 
     const head = `<thead><tr><th scope="col">Hand</th>` +
-      PLAYERS.map((p, i) => `<th scope="col"><i class="lkey s${i}"></i>${p.name}</th>`).join('') + `<th></th></tr></thead>`;
+      players.map((p, i) => `<th scope="col"><i class="lkey s${i}"></i><span class="col-name">${esc(p.name)}</span></th>`).join('') + `<th></th></tr></thead>`;
 
     const rows = HANDS.map((hand, h) => {
       const label = `<th scope="row"><span class="hn">${h + 1}</span>${hand.short}`;
-      const row = state.scores[h];
+      const row = scores[h];
       if (!row) {
-        const now = h === n;
+        const now = live && h === n;
         return `<tr class="${now ? 'now' : 'todo'}">${label}${now ? '<span class="tag">In play</span>' : ''}</th>` +
-          PLAYERS.map(() => '<td>–</td>').join('') + '<td class="act"></td></tr>';
+          players.map(() => '<td>–</td>').join('') + '<td class="act"></td></tr>';
       }
       const best = row.reduce((a, b) => (beats(b, a) ? b : a));
       return `<tr>${label}</th>` +
         row.map(score => `<td${score === best ? ' class="best"' : ''}>${score}</td>`).join('') +
-        `<td class="act"><button class="edit" type="button" data-edit="${h}" aria-label="Edit hand ${h + 1}">Edit</button></td></tr>`;
+        `<td class="act">${live ? `<button class="edit" type="button" data-edit="${h}" aria-label="Edit hand ${h + 1}">Edit</button>` : ''}</td></tr>`;
     }).join('');
 
     const foot = `<tfoot><tr><th scope="row">Total</th>` +
@@ -570,13 +779,15 @@
   function drawChart() {
     const box = $('sheet-chart');
     const w = box.clientWidth, h = box.clientHeight;
-    if (!state || w < 120 || h < 90) return;
+    if (!sheet || w < 120 || h < 90) return;
 
-    const n = state.scores.length;
+    const { players } = sheet;
+    const scores = sheet.scores || [];
+    const n = scores.length;
     const pad = { l: 34, r: 14, t: 8, b: 24 };
-    const lines = PLAYERS.map((_, p) => {
+    const lines = players.map((_, p) => {
       let sum = 0;
-      return [0, ...state.scores.map(row => (sum += row[p]))];
+      return [0, ...scores.map(row => (sum += row[p]))];
     });
     const { scale, step } = chartScale(lines.map(line => line[n]));
     const x = i => pad.l + (w - pad.l - pad.r) * i / HANDS.length;
@@ -595,7 +806,7 @@
     });
 
     if (!n) {
-      svg += `<text class="empty" x="${x(HANDS.length / 2)}" y="${y(scale / 2)}" text-anchor="middle">The first hand draws here</text>`;
+      svg += `<text class="empty" x="${x(HANDS.length / 2)}" y="${y(scale / 2)}" text-anchor="middle">${sheet.live ? 'The first hand draws here' : 'Only the final scores were kept'}</text>`;
     } else {
       lines.forEach((line, p) => {
         svg += `<polyline class="ln s${p}" pathLength="1" points="${line.map((v, i) => at(i, v)).join(' ')}"/>`;
@@ -637,7 +848,7 @@
     head.className = 'tip-head';
     head.textContent = i ? `After hand ${i}` : 'Start';
     tip.append(head);
-    PLAYERS.forEach((player, p) => {
+    sheet.players.forEach((player, p) => {
       const row = document.createElement('div');
       row.className = 'tip-row';
       const key = document.createElement('i');
@@ -662,9 +873,305 @@
     if (tip) tip.hidden = true;
   }
 
-  function openSheet() {
-    renderSheet();
+  function openSheet(view) {
+    renderSheet(view);
     openDialog($('sheet'));
+  }
+
+  /* ---------- The family's game record ---------- */
+
+  // games: { id, at, players, hands, totals }, hands null when only the final
+  // scores are known. sent: ids the server has as they are here. gone: ids
+  // deleted here that the server still has to be told about.
+  // Until the site is served by server.py the record has no buttons, but
+  // finished family games are kept here all the same, ready to be moved over.
+  const recordMode = document.documentElement.dataset.record;
+  const onServer = recordMode === 'server';
+  let record = loadRecord();
+  let server = onServer ? 'asking' : 'none'; // none, asking, signed-out, ready, away
+
+  function loadRecord() {
+    const saved = read(RECORD_KEY) || {};
+    const ids = list => (Array.isArray(list) ? list.filter(id => typeof id === 'string') : []);
+    return { games: cleanGames(saved.games), sent: ids(saved.sent), gone: ids(saved.gone) };
+  }
+
+  // Keeps what is a well-formed family game and drops anything else.
+  function cleanGames(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(game => {
+      if (!game || typeof game.id !== 'string' || !/^[\w-]{1,40}$/.test(game.id) || !Number.isFinite(game.at)) return null;
+      if (!Array.isArray(game.players) || !isFamily(game.players)) return null;
+      const whole = isRows(game.hands, FAMILY.length) && game.hands.length === HANDS.length;
+      const totals = whole ? FAMILY.map((_, p) => game.hands.reduce((sum, row) => sum + row[p], 0)) : game.totals;
+      if (!Array.isArray(totals) || totals.length !== FAMILY.length || !totals.every(isPoints)) return null;
+      return { id: game.id, at: game.at, players: [...FAMILY], hands: whole ? game.hands : null, totals };
+    }).filter(Boolean);
+  }
+
+  // One game written down twice, say from a screenshot and by the site.
+  const sameGame = (a, b) => a.id === b.id ||
+    (a.totals.join() === b.totals.join() && Math.abs(a.at - b.at) < 36 * 3600e3);
+
+  // Adds a game, or replaces the copy already there. A copy without its
+  // hands never replaces one that has them.
+  function putGame(game) {
+    const old = record.games.find(g => sameGame(g, game));
+    if (old && old.id !== game.id && (old.hands || !game.hands)) return false;
+    if (old && old.id !== game.id) dropGame(old.id);
+    record.games = record.games.filter(g => g.id !== game.id).concat(game).sort((a, b) => b.at - a.at);
+    record.sent = record.sent.filter(id => id !== game.id);
+    record.gone = record.gone.filter(id => id !== game.id);
+    return !old;
+  }
+
+  function dropGame(id) {
+    record.games = record.games.filter(g => g.id !== id);
+    if (onServer) record.gone = [...record.gone.filter(g => g !== id), id];
+  }
+
+  // Called when the last hand is saved, and again when a final score is corrected.
+  function recordGame() {
+    if (!isFamily(state.players)) return;
+    if (!state.endedAt) state.endedAt = Date.now();
+    putGame({
+      id: String(state.startedAt),
+      at: state.endedAt,
+      players: [...FAMILY],
+      hands: state.scores.map(row => [...row]),
+      totals: totalsAfter(HANDS.length),
+    });
+    write(RECORD_KEY, record);
+    sync();
+  }
+
+  /* With server.py behind the page: send what it lacks, then take its list. */
+
+  let syncing = null;
+
+  function sync() {
+    if (!onServer) return Promise.resolve();
+    syncing = (syncing || Promise.resolve()).then(syncNow).catch(() => { server = 'away'; }).then(() => {
+      if ($('record').open) renderRecord();
+    });
+    return syncing;
+  }
+
+  async function ask(path, method, body) {
+    const answer = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (answer.status === 401) server = 'signed-out';
+    else if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status}`);
+    return answer;
+  }
+
+  async function syncNow() {
+    if ((await ask('api/games', 'GET')).status === 401) return;
+    for (const id of [...record.gone]) {
+      if ((await ask(`api/games/${id}`, 'DELETE')).status === 401) return;
+      record.gone = record.gone.filter(g => g !== id);
+    }
+    for (const game of record.games.filter(g => !record.sent.includes(g.id))) {
+      const sentAs = JSON.stringify(game);
+      if ((await ask(`api/games/${game.id}`, 'PUT', game)).status === 401) return;
+      // Corrected while it was on its way: leave it to be sent again.
+      const now = record.games.find(g => g.id === game.id);
+      if (now && JSON.stringify(now) === sentAs) record.sent.push(game.id);
+    }
+    const answer = await ask('api/games', 'GET');
+    if (answer.status === 401) return;
+    const theirs = cleanGames((await answer.json()).games).filter(g => !record.gone.includes(g.id));
+    const waiting = record.games.filter(g => !record.sent.includes(g.id));
+    record.games = theirs.filter(g => !waiting.some(w => w.id === g.id)).concat(waiting).sort((a, b) => b.at - a.at);
+    record.sent = theirs.map(g => g.id).filter(id => !waiting.some(w => w.id === id));
+    server = 'ready';
+    write(RECORD_KEY, record);
+  }
+
+  async function signIn() {
+    const input = $('passcode');
+    if (!input.value) return;
+    let note = '';
+    try {
+      const answer = await fetch('api/signin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: input.value }),
+      });
+      if (answer.ok) await sync();
+      else note = answer.status === 429 ? 'Too many tries. Wait a few minutes.' : "That's not it.";
+    } catch {
+      note = "Can't reach the server.";
+    }
+    input.value = '';
+    renderRecord(note);
+  }
+
+  /* The record on screen */
+
+  function whenPlayed(at) {
+    const date = new Date(at);
+    return `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ` +
+      date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function renderRecord(note = '') {
+    const games = record.games;
+    const wins = FAMILY.map((_, p) => games.filter(g => leadersOf(g.totals).includes(p)).length);
+    const most = Math.max(...wins);
+
+    $('record-eyebrow').textContent = FAMILY.join(', ').replace(/, (?=[^,]*$)/, ' & ');
+    $('record-title').textContent = games.length ? plural(games.length, 'Game') : 'Game Record';
+
+    $('tally').innerHTML = seat(FAMILY, dealCards(FAMILY)).map((p, i) => {
+      const totals = games.map(g => g.totals[i]);
+      const best = totals.reduce((a, b) => (beats(b, a) ? b : a), totals[0]);
+      const average = Math.round(totals.reduce((a, b) => a + b, 0) / totals.length);
+      const meta = games.length ? `<span>avg ${average}</span><span>best ${best}</span>` : 'No games yet';
+      return `<li class="ptile${most && wins[i] === most ? ' leader' : ''}">${crownSvg}${pcardHTML(p)}` +
+        `<span class="pwho"><span class="pname">${p.name}</span><span class="pmeta">${meta}</span></span>` +
+        `<span class="wins"><b>${wins[i]}</b>${wins[i] === 1 ? 'win' : 'wins'}</span></li>`;
+    }).join('');
+
+    const whole = games.filter(g => g.hands).length;
+    $('facts').innerHTML = recordFacts().map(f => `<li><span>${f.label}</span><b>${f.value}</b><em>${f.detail}</em></li>`).join('');
+    $('facts-note').hidden = !games.length || whole === games.length;
+    $('facts-note').textContent = `Single-hand stats use the ${plural(whole, 'game')} with every hand kept.`;
+
+    $('record-table').innerHTML = games.length
+      ? `<thead><tr><th scope="col">Played</th>${FAMILY.map(name => `<th scope="col">${name}</th>`).join('')}<th></th></tr></thead><tbody>` +
+        games.map(game => {
+          const leaders = leadersOf(game.totals);
+          return `<tr><th scope="row">${whenPlayed(game.at)}</th>` +
+            game.totals.map((t, i) => `<td${leaders.includes(i) ? ' class="lead"' : ''}>${t}</td>`).join('') +
+            `<td class="act"><button class="edit" type="button" data-game="${game.id}" aria-label="Open the game of ${whenPlayed(game.at)}">Open</button></td></tr>`;
+        }).join('') + '</tbody>'
+      : '<tbody><tr><td class="none">Finished games with Dad, Mom, Cole and Cece land here.</td></tr></tbody>';
+
+    const waiting = games.filter(g => !record.sent.includes(g.id)).length + record.gone.length;
+    $('record-note').textContent = note || {
+      none: 'Kept on this device only. Copy the games now and then as a backup.',
+      asking: 'Checking the family record…',
+      'signed-out': 'Kept on this device. Enter the family passcode to share the record.',
+      ready: waiting ? 'Some changes are still to be saved.' : 'Saved to the family record.',
+      away: "Can't reach the family record. Changes are kept here and sent later.",
+    }[server];
+    $('signin').hidden = server !== 'signed-out';
+    $('record-copy').disabled = !games.length;
+  }
+
+  // Bests, worsts and curiosities across every game. Those about single hands
+  // use the games whose hands were kept.
+  function recordFacts() {
+    const games = record.games;
+    if (!games.length) return [];
+    const each = games.flatMap(g => g.totals.map((points, p) => ({ g, p, points })));
+    const played = games.filter(g => g.hands);
+    const hands = played.flatMap(g => g.hands.map((row, h) => ({ g, h, row })));
+    const cells = hands.flatMap(({ g, h, row }) => row.map((points, p) => ({ g, h, p, points })));
+    const day = g => new Date(g.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const top = (list, value) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const tallyOf = test => FAMILY.map((_, p) => test(p));
+    const who = (counts, target) => FAMILY.filter((_, p) => counts[p] === target).join(' & ');
+    const sums = tallyOf(p => games.reduce((sum, g) => sum + g.totals[p], 0));
+    const facts = [];
+    const add = (label, value, detail) => facts.push({ label, value, detail });
+
+    const low = top(each, e => -e.points), high = top(each, e => e.points);
+    add('Lowest game', low.points, `${FAMILY[low.p]}, ${day(low.g)}`);
+    add('Highest game', high.points, `${FAMILY[high.p]}, ${day(high.g)}`);
+    if (cells.length) {
+      const worst = top(cells, c => c.points);
+      add('Worst single hand', worst.points, `${FAMILY[worst.p]}, ${HANDS[worst.h].short}, ${day(worst.g)}`);
+    }
+    add('Most points ever', Math.max(...sums), who(sums, Math.max(...sums)));
+    add('Fewest points ever', Math.min(...sums), who(sums, Math.min(...sums)));
+    const margins = games.map(g => {
+      const [first, second] = [...g.totals].sort((a, b) => (beats(a, b) ? -1 : 1));
+      return { g, by: Math.abs(second - first) };
+    });
+    const winner = g => leadersOf(g.totals).map(p => FAMILY[p]).join(' & ');
+    const close = top(margins, m => -m.by), rout = top(margins, m => m.by);
+    add('Closest finish', close.by, `${winner(close.g)}, ${day(close.g)}`);
+    add('Biggest blowout', rout.by, `${winner(rout.g)}, ${day(rout.g)}`);
+    if (hands.length) {
+      const outs = tallyOf(p => cells.filter(c => c.p === p && c.points === 0).length);
+      add('Went out most', `${Math.max(...outs)}×`, who(outs, Math.max(...outs)));
+      const coups = tallyOf(p => hands.filter(({ row }) => coupBy(row) === p).length);
+      const most = Math.max(...coups);
+      add("Coups d'état", coups.reduce((a, b) => a + b, 0), most ? `${who(coups, most)}${most > 1 ? ` with ${most}` : ''}` : 'None yet');
+      const cost = HANDS.map((_, h) => hands.filter(x => x.h === h).reduce((sum, x) => sum + x.row.reduce((a, b) => a + b, 0), 0) / (played.length * FAMILY.length));
+      const cruel = cost.indexOf(Math.max(...cost));
+      add('Cruelest hand', HANDS[cruel].short, `${Math.round(cost[cruel])} points each on average`);
+    }
+    return facts;
+  }
+
+  function openRecord() {
+    renderRecord();
+    openDialog($('record'));
+    sync();
+  }
+
+  // Copying and pasting carries games between devices and web addresses.
+  async function copyGames() {
+    const text = JSON.stringify({ games: record.games });
+    try {
+      await navigator.clipboard.writeText(text);
+      renderRecord(`Copied ${plural(record.games.length, 'game')}. Paste into Notes to keep a backup, or into Add Games on another device.`);
+    } catch {
+      openPaste(text, 'Select and copy this text.');
+    }
+  }
+
+  function openPaste(text = '', note = 'Paste games copied from another device.') {
+    $('paste-text').value = text;
+    $('paste-note').textContent = note;
+    openDialog($('paste'));
+    $('paste-text').focus();
+    if (text) $('paste-text').select();
+  }
+
+  function addPasted() {
+    let found = [];
+    try {
+      const data = JSON.parse($('paste-text').value);
+      found = cleanGames(Array.isArray(data) ? data : data.games);
+    } catch {
+      // Not the text Copy Games makes: found stays empty.
+    }
+    if (!found.length) {
+      $('paste-note').textContent = 'No games found in that text.';
+      return;
+    }
+    const added = found.filter(putGame).length;
+    write(RECORD_KEY, record);
+    closeDialog($('paste'));
+    renderRecord(added ? `Added ${plural(added, 'game')}.` : 'Those games are already here.');
+    sync();
+  }
+
+  function deleteOpenGame() {
+    const { id, label } = sheet;
+    confirmThen({
+      title: 'Delete this game?',
+      text: `The game of ${label} will be removed from the record for good.`,
+      yes: 'Delete Game',
+      no: 'Keep It',
+      run() {
+        dropGame(id);
+        record.sent = record.sent.filter(s => s !== id);
+        write(RECORD_KEY, record);
+        closeDialog($('sheet'));
+        renderRecord();
+        sync();
+      },
+    });
   }
 
   /* ---------- Dialogs ---------- */
@@ -681,6 +1188,17 @@
       dialog.classList.remove('closing');
       dialog.close();
     }, reduceMotion ? 0 : 180);
+  }
+
+  let confirmed = null;
+
+  function confirmThen({ title, text, yes, no, run }) {
+    $('confirm-title').textContent = title;
+    $('confirm-text').textContent = text;
+    $('confirm-yes').textContent = yes;
+    $('confirm-no').textContent = no;
+    confirmed = run;
+    openDialog($('confirm'));
   }
 
   document.querySelectorAll('dialog.modal').forEach(dialog => {
@@ -742,7 +1260,7 @@
       clip.className = 'awake-clip';
       clip.src = 'awake.mp4';
       clip.setAttribute('playsinline', '');
-      clip.setAttribute('title', 'Ons');
+      clip.setAttribute('title', 'Onze');
       clip.disableRemotePlayback = true;
       clip.addEventListener('timeupdate', () => {
         if (clip.currentTime > 8) clip.currentTime = .2;
@@ -779,10 +1297,68 @@
 
   /* ---------- Wiring ---------- */
 
-  $('start-game').addEventListener('click', startGame);
+  $('start-game').addEventListener('click', () => startGame([...FAMILY]));
+
+  $('open-players').addEventListener('click', openPlayers);
+  $('players-cancel').addEventListener('click', () => closeDialog($('roster')));
+  $('players-start').addEventListener('click', startWithGroup);
+  $('players-last').addEventListener('click', () => {
+    group = lastGroup() || group;
+    renderPlayers();
+  });
+  $('players-add').addEventListener('click', () => {
+    group.push('');
+    renderPlayers();
+    $('names').querySelector('.name:last-child input').focus();
+  });
+  $('names').addEventListener('click', e => {
+    const drop = e.target.closest('[data-drop]');
+    if (!drop) return;
+    e.preventDefault();
+    group.splice(Number(drop.dataset.drop), 1);
+    groupCards.push(...groupCards.splice(Number(drop.dataset.drop), 1));
+    renderPlayers();
+  });
+  $('names').addEventListener('input', e => {
+    group[Number(e.target.dataset.name)] = e.target.value;
+    // A family name brings its own card; any other name gets a random one.
+    const seats = groupSeats();
+    $('names').querySelectorAll('.pcard').forEach((card, i) => { card.outerHTML = pcardHTML(seats[i]); });
+  });
+  $('names').addEventListener('focusin', e => {
+    if (e.target.matches('input')) e.target.select();
+  });
+  $('names').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    const next = $('names').querySelector(`[data-name="${Number(e.target.dataset.name) + 1}"]`);
+    if (next) next.focus();
+    else e.target.blur();
+  });
+
+  $('open-record').hidden = !recordMode;
+  $('roster-note').hidden = !recordMode;
+  $('open-record').addEventListener('click', openRecord);
+  $('st-record').addEventListener('click', openRecord);
+  $('record-close').addEventListener('click', () => closeDialog($('record')));
+  $('record-copy').addEventListener('click', copyGames);
+  $('record-add').addEventListener('click', () => openPaste());
+  $('record-table').addEventListener('click', e => {
+    const button = e.target.closest('[data-game]');
+    const game = button && record.games.find(g => g.id === button.dataset.game);
+    if (game) openSheet(recordedGame(game));
+  });
+  $('signin').addEventListener('submit', e => {
+    e.preventDefault();
+    signIn();
+  });
+  $('paste-cancel').addEventListener('click', () => closeDialog($('paste')));
+  $('paste-add').addEventListener('click', addPasted);
+  $('sheet-delete').addEventListener('click', deleteOpenGame);
+
   $('next-hand').addEventListener('click', () => openEntry(state.scores.length));
-  $('open-sheet').addEventListener('click', openSheet);
-  $('st-sheet').addEventListener('click', openSheet);
+  $('open-sheet').addEventListener('click', () => openSheet(currentGame()));
+  $('st-sheet').addEventListener('click', () => openSheet(currentGame()));
   $('st-next').addEventListener('click', leaveStandings);
   $('sheet-close').addEventListener('click', () => closeDialog($('sheet')));
 
@@ -791,16 +1367,24 @@
     if (button) openEntry(Number(button.dataset.edit));
   });
 
-  $('end-game').addEventListener('click', () => openDialog($('confirm')));
+  $('end-game').addEventListener('click', () => confirmThen({
+    title: 'End this game?',
+    text: 'The scores so far will be cleared.',
+    yes: 'End Game',
+    no: 'Keep Playing',
+    run() {
+      state = null;
+      saveState();
+      showLanding();
+    },
+  }));
   $('confirm-no').addEventListener('click', () => closeDialog($('confirm')));
   $('confirm-yes').addEventListener('click', () => {
     closeDialog($('confirm'));
-    state = null;
-    saveState();
-    showLanding();
+    if (confirmed) confirmed();
+    confirmed = null;
   });
 
-  buildFields();
   $('fields').addEventListener('click', e => {
     const field = e.target.closest('[data-field]');
     if (field) setActiveField(Number(field.dataset.field));
@@ -833,6 +1417,15 @@
   if (document.fonts) document.fonts.ready.then(fitHand);
 
   /* ---------- Start ---------- */
+
+  // A game finished before the record existed is still on the final screen: keep it.
+  if (state && isOver() && !state.endedAt && isFamily(state.players)) {
+    state.endedAt = state.startedAt || Date.now();
+    recordGame();
+    saveState();
+  } else {
+    sync();
+  }
 
   if (!state) showLanding();
   else if (isOver()) showStandings(false);

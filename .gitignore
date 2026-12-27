@@ -1,3 +1,7 @@
 .DS_Store
 _preview.html
 .claude/
+# The family record and the server's passcode: never committed, the repo is public.
+data/
+.venv/
+__pycache__/
