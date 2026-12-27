@@ -1437,6 +1437,11 @@ dialog.modal.closing::backdrop { animation: fade-out .19s ease-in forwards; }
   .sheet-body { grid-template-columns: 1fr; }
   #sheet.many .sheet-body { grid-template-columns: 1fr; }
   .chart-plot { min-height: 230px; }
+  /* Columns are narrower upright: cards left of centre, "124 back" on its own line. */
+  html[data-many="off"] .race { --cx: calc((100% - 3.75em) / 2.9 + 1.875em); }
+  html[data-many="off"] .token { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.9fr); }
+  .lane.show-ord .ord { top: 0; transform: none; }
+  .ord .back { display: block; margin: .35em 0 0; }
   .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
   .btn-next { min-height: 56px; }
