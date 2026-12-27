@@ -473,7 +473,6 @@
         'Dad just made his getting-off-the-couch noise',
       ],
       coup: ["Coup de Dad! Everyone's grounded!", "Because Dad said so! It's a coup!"],
-      chase: ["Dad's not lost, he's taking the scenic route"],
     },
     Mom: {
       take: [
@@ -503,7 +502,7 @@
         'Mom is just being polite',
         "Mom's not mad, just disappointed",
         'Mom would like to speak to the manager',
-        'Mom did not raise you to gloat',
+        "Mom didn't raise you to gloat",
       ],
       chase: ['Mom is plotting a comeback'],
       ouch: [
@@ -523,7 +522,6 @@
         'Cole is heating up',
         'Holy Cole',
         'Somebody stop Cole',
-        'Cole is feeling himself',
       ],
       hold: [
         'Cool hand Cole',
@@ -549,7 +547,6 @@
       ouch: [
         'Code blue on Cole',
         'Cole just got his ass handed to him',
-        'Cole took that one straight to the groin',
       ],
       coup: ['A Cole-blooded coup!', "Cole takes no prisoners! It's a coup!"],
       chase: ['Cole has you right where he wants you, allegedly'],
@@ -581,8 +578,6 @@
         'Cece sees trouble',
         "Cece is up the creek, and the paddle's gone",
         'Cece you at the bottom',
-        'Cece is blaming the dealer',
-        'Cece is one bad hand from flipping the table',
       ],
       chase: ['Cece is saving the best for last'],
       ouch: ['Holy Cece, that hurt', 'Cece demands a recount', 'Cece did not see that coming'],
