@@ -473,6 +473,7 @@
         'Dad just made his getting-off-the-couch noise',
       ],
       coup: ["Coup de Dad! Everyone's grounded!", "Because Dad said so! It's a coup!"],
+      chase: ["Dad's just letting you kids feel good"],
     },
     Mom: {
       take: [
@@ -522,6 +523,7 @@
         'Cole is heating up',
         'Holy Cole',
         'Somebody stop Cole',
+        'Cole is already insufferable',
       ],
       hold: [
         'Cool hand Cole',
@@ -547,6 +549,7 @@
       ouch: [
         'Code blue on Cole',
         'Cole just got his ass handed to him',
+        'Cole is rethinking his life choices',
       ],
       coup: ['A Cole-blooded coup!', "Cole takes no prisoners! It's a coup!"],
       chase: ['Cole has you right where he wants you, allegedly'],
@@ -578,6 +581,8 @@
         'Cece sees trouble',
         "Cece is up the creek, and the paddle's gone",
         'Cece you at the bottom',
+        'Cece says this game is rigged',
+        'Cece is fine. Stop asking',
       ],
       chase: ['Cece is saving the best for last'],
       ouch: ['Holy Cece, that hurt', 'Cece demands a recount', 'Cece did not see that coming'],
