@@ -1,43 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- Onze is French for eleven: a card no deck has. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#9a86ff"/>
-      <stop offset="1" stop-color="#4b36c9"/>
-    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="0%" r="95%">
+      <stop offset="0" stop-color="#7c6af7" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#7c6af7" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <g transform="rotate(-24 256 470)">
-    <rect x="136" y="108" width="240" height="330" rx="34" fill="#17171b"/>
+  <rect width="512" height="512" fill="#0d0d0f"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g fill="#222228" stroke="#7c6af7" stroke-width="5">
+    <rect x="141" y="122" width="230" height="320" rx="30" transform="rotate(-15 256 452)" stroke-opacity=".55"/>
+    <rect x="141" y="122" width="230" height="320" rx="30" transform="rotate(15 256 452)" stroke-opacity=".55"/>
   </g>
-  <g transform="rotate(20 256 470)">
-    <rect x="136" y="108" width="240" height="330" rx="34" fill="#ff5a4e"/>
-  </g>
-  <g transform="rotate(-4 256 300)">
-    <rect x="126" y="122" width="260" height="346" rx="36" fill="#fff"/>
-    <!-- 11, both ways up -->
-    <g fill="#17171b">
-      <path id="one" d="M160 150h22v62h-18v-40l-14 7v-19Z"/>
-      <path d="M192 150h22v62h-18v-40l-14 7v-19Z" transform="translate(4 0)"/>
+  <rect x="141" y="122" width="230" height="320" rx="30" fill="#fcfcfe"/>
+  <g transform="translate(157 141) scale(0.19)" fill="#17171b"><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z"/><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z" transform="translate(104 0)"/></g><path transform="translate(161 174) scale(.3)" d="M50 5C80 31 94 46 94 62c0 13-10 21-21 21-8 0-15-4-19-11 1 10 4 18 10 24H36c6-6 9-14 10-24-4 7-11 11-19 11C16 83 6 75 6 62 6 46 20 31 50 5Z" fill="#17171b"/>
+  <g transform="rotate(180 256 282)"><g transform="translate(157 141) scale(0.19)" fill="#17171b"><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z"/><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z" transform="translate(104 0)"/></g><path transform="translate(161 174) scale(.3)" d="M50 5C80 31 94 46 94 62c0 13-10 21-21 21-8 0-15-4-19-11 1 10 4 18 10 24H36c6-6 9-14 10-24-4 7-11 11-19 11C16 83 6 75 6 62 6 46 20 31 50 5Z" fill="#17171b"/></g>
+  <g transform="translate(186.7 233.8) scale(0.66)" fill="#7c6af7"><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z"/><path d="M38 0H66V120H98V146H4V120H36V34L4 58V27Z" transform="translate(112 0)"/></g>
+    <g transform="translate(196 62) scale(1.2)">
+      <path d="M10 56 5 18l24 18L50 6l21 30 24-18-5 38Z" fill="#f5c518" stroke="#9a7a00" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="10" y="58" width="80" height="11" rx="3" fill="#f5c518" stroke="#9a7a00" stroke-width="2"/>
+      <circle cx="50" cy="45" r="5" fill="#7c6af7"/>
     </g>
-    <g fill="#17171b" transform="rotate(180 256 295)">
-      <path d="M160 150h22v62h-18v-40l-14 7v-19Z"/>
-      <path d="M192 150h22v62h-18v-40l-14 7v-19Z" transform="translate(4 0)"/>
-    </g>
-    <!-- a wink, an open eye, rosy cheeks and a grin with its tongue out -->
-    <path d="M182 282q20-24 42 0" fill="none" stroke="#17171b" stroke-width="13" stroke-linecap="round"/>
-    <ellipse cx="309" cy="275" rx="17" ry="22" fill="#17171b"/>
-    <circle cx="315" cy="267" r="6.5" fill="#fff"/>
-    <circle cx="176" cy="318" r="17" fill="#ff5a4e" opacity=".35"/>
-    <circle cx="338" cy="318" r="17" fill="#ff5a4e" opacity=".35"/>
-    <path d="M200 322h114c0 40-24 64-57 64s-57-24-57-64Z" fill="#17171b"/>
-    <path d="M232 366c0-14 12-22 26-22s26 8 26 22v18c0 16-11 26-26 26s-26-10-26-26Z" fill="#ff5a4e"/>
-    <path d="M258 352v34" stroke="#c93b33" stroke-width="5" stroke-linecap="round"/>
-  </g>
-  <!-- crown, knocked askew -->
-  <g transform="rotate(14 300 120) translate(196 24) scale(2.05)">
-    <path d="M10 56 5 18l24 18L50 6l21 30 24-18-5 38Z" fill="#f5c518" stroke="#17171b" stroke-width="4" stroke-linejoin="round"/>
-    <rect x="9" y="54" width="82" height="13" rx="4" fill="#f5c518" stroke="#17171b" stroke-width="4"/>
-    <circle cx="50" cy="42" r="5.5" fill="#ff5a4e"/>
-  </g>
 </svg>
