@@ -682,23 +682,7 @@
     if (worst >= OUCH_FROM && hurt === gained.lastIndexOf(worst) && hurt !== back) {
       asides.push(quip(hurt, ['ouch'], seed, { points: worst }));
     }
-    const chasers = places.map((p, i) => (p === leaders.length + 1 ? i : -1)).filter(i => i >= 0);
-    const lead = Math.abs(now[chasers[0]] - now[leaders[0]]);
-    return { title, sub: asides.filter(Boolean).join(' · ') || `${names} ${solo ? 'leads' : 'lead'} by ${lead} over ${nameList(chasers)}` };
-  }
-
-  // The order and the gaps, leader first: Dad –15– Mom –––180––– Cole. The
-  // rules between the names are as long as the gaps are wide.
-  function ladderHTML(totals) {
-    const order = totals.map((_, i) => i).sort((a, b) => (beats(totals[a], totals[b]) ? -1 : beats(totals[b], totals[a]) ? 1 : a - b));
-    const spread = Math.abs(totals[order[order.length - 1]] - totals[order[0]]) || 1;
-    return order.map((p, at) => {
-      const gap = at ? Math.abs(totals[p] - totals[order[at - 1]]) : 0;
-      const rule = at
-        ? `<span class="gap${gap ? '' : ' level'}" style="flex-grow:${(gap / spread).toFixed(3)};--n:${at}"><b>${gap || 'tied'}</b></span>`
-        : '';
-      return `${rule}<span class="rung s${p}">${esc(players[p].name)}</span>`;
-    }).join('');
+    return { title, sub: asides.find(Boolean) || '' };
   }
 
   // Chart depth: a round number of points at or below the lowest card.
@@ -715,51 +699,33 @@
     const now = totalsAfter(n);
     const gained = state.scores[n - 1];
     const places = placesOf(now);
-    const placesBefore = n > 1 ? placesOf(before) : null;
     const leaders = places.every(p => p === 1) ? [] : leadersOf(now);
-    const { scale, step } = chartScale(now);
+    const { scale } = chartScale(now);
     const { title, sub } = headline(n, now, before, gained);
     const screen = $('standings');
     const play = animate && !reduceMotion;
 
     $('st-eyebrow').textContent = final
       ? 'Final Standings'
-      : `After Hand ${n} · ${plural(HANDS.length - n, 'hand')} to play`;
+      : `After Hand ${n} of ${HANDS.length}`;
     $('st-title').textContent = title;
-    $('st-sub').textContent = sub;
-    $('ladder').innerHTML = ladderHTML(now);
+    $('st-sub').textContent = sub || '\u00a0';
     $('st-next').textContent = final ? 'New Game' : `Deal Hand ${n + 1}`;
     $('st-record').hidden = !recordMode || !final || !isFamily(state.players);
 
-    // A word on the hand just played: who went out, who took the worst of it.
-    const worst = gained.reduce((a, b) => (beats(a, b) ? b : a));
+    // Everyone falls from zero at the top. The line is the leader's level, and
+    // the band under it is how far behind each of the others is.
     const coup = coupBy(gained);
-    const tagFor = i => {
-      if (i === coup) return '<em class="tag coup">Coup</em>';
-      if (LOW_SCORE_WINS && gained[i] === 0) return '<em class="tag good">Went out</em>';
-      if (drewBlood(n, worst) && gained[i] === worst && gained.filter(g => g === worst).length === 1) return '<em class="tag bad">Ouch</em>';
-      return '<em class="tag none">&nbsp;</em>';
-    };
-
-    let ticks = '';
-    for (let v = 0; v <= scale; v += step) {
-      ticks += `<div class="tick${v ? '' : ' zero'}" style="--p:${v / scale}"><span>${v}</span></div>`;
-    }
-
-    // The leader's level, drawn across every column: what is below it is the gap.
     const par = leaders.length ? now[leaders[0]] / scale : 0;
-    if (leaders.length) ticks += `<div class="par" style="--p:${par}"></div>`;
 
-    $('race').innerHTML = `<div class="grid">${ticks}</div>` + players.map((p, i) => {
-      const moved = placesBefore ? placesBefore[i] - places[i] : 0;
-      const arrow = moved > 0 ? '<span class="move up">▲</span>' : moved < 0 ? '<span class="move down">▼</span>' : '';
+    $('race').innerHTML = (leaders.length ? `<div class="grid"><div class="par" style="--p:${par}"></div></div>` : '') + players.map((p, i) => {
       const back = leaders.length ? Math.abs(now[i] - now[leaders[0]]) : 0;
-      return `<div class="lane s${i}" style="--c:${i + 2};--i:${i};--p:${(play ? before[i] : now[i]) / scale}">` +
-        `<div class="lane-name"><span>${esc(p.name)}</span>${tagFor(i)}</div>` +
-        `<div class="shaft"><i class="ribbon"></i>${back ? `<i class="behind" style="--from:${par};--by:${back / scale}"></i>` : ''}<div class="faller"><div class="token">${crownSvg}${pcardHTML(p)}` +
+      return `<div class="lane s${i}" style="--c:${i + 1};--i:${i};--p:${(play ? before[i] : now[i]) / scale}">` +
+        `<div class="lane-name">${esc(p.name)}</div>` +
+        `<div class="shaft">${back ? `<i class="behind" style="--from:${par};--by:${back / scale}"></i>` : ''}<div class="faller"><div class="token">${crownSvg}${pcardHTML(p)}` +
         `<div class="lane-score"><span class="total">${play ? before[i] : now[i]}</span>` +
         `<span class="slot"><span class="delta">+${gained[i]}</span>` +
-        `<span class="ord">${ordinal(places[i])}${arrow}${back ? `<span class="back">${back} back</span>` : ''}</span></span></div>` +
+        `<span class="back">${back ? `${back} back` : ''}</span></span></div>` +
         `</div></div></div></div>`;
     }).join('');
 
@@ -767,7 +733,7 @@
     const reveal = () => {
       lanes.forEach((lane, i) => {
         lane.classList.remove('moving');
-        lane.classList.add('show-ord');
+        lane.classList.add('show-back');
         lane.classList.toggle('leader', leaders.includes(i));
         lane.classList.toggle('toppled', coup >= 0 && i !== coup);
       });
@@ -793,17 +759,14 @@
       countTo(lane.querySelector('.total'), before[i], now[i], 1000);
     }));
 
-    // 3. Places, the crown and the headline.
+    // 3. The gaps, the crown and the headline; confetti for a coup or the final result.
     later(2750, () => {
       reveal();
-      leaders.forEach(i => {
+      const stars = final ? leaders : coup >= 0 ? [coup] : [];
+      stars.forEach(i => {
         const box = lanes[i].querySelector('.pcard').getBoundingClientRect();
-        burst(box.left + box.width / 2, box.top + box.height / 2, final ? 26 : 16);
-      });
-      if (coup >= 0 && !leaders.includes(coup)) {
-        const box = lanes[coup].querySelector('.pcard').getBoundingClientRect();
         burst(box.left + box.width / 2, box.top + box.height / 2, 26);
-      }
+      });
       if ((final && leaders.length) || coup >= 0) rain(final ? 54 : 24);
     });
   }

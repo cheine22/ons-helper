@@ -607,7 +607,7 @@ html[data-many="on"] .players .ptotal { font-size: 1.9rem; }
   flex-direction: column;
   align-items: center;
   gap: .55rem;
-  padding: clamp(6px, 2.6vh, 28px) 0 clamp(4px, 1.6vh, 16px);
+  padding: clamp(6px, 2.6vh, 28px) 0 clamp(4px, 3.6vh, 36px);
   text-align: center;
 }
 
@@ -632,94 +632,33 @@ html[data-many="on"] .players .ptotal { font-size: 1.9rem; }
 }
 
 .st-sub { transition-delay: .12s; }
-
-/* Order and gaps in one line, leader first. */
-.ladder {
-  display: flex;
-  align-items: center;
-  width: min(100%, 880px);
-  margin-top: .5rem;
-  opacity: 0;
-  transition: opacity .5s var(--ease-out) .25s;
-}
-
-#standings.revealed .ladder { opacity: 1; }
-#standings.instant .ladder { transition: none; }
-
-.rung {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: .5em;
-  padding: .5em .8em;
-  border: 1px solid var(--border1);
-  border-radius: 999px;
-  background: var(--bg1);
-  font: 700 .74rem/1 var(--font);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rung::before { content: ""; flex: none; width: .7em; height: .7em; border-radius: 50%; background: var(--s); }
-.rung:first-child { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-
-/* The rule between two names: its length is the gap. */
-.gap { position: relative; flex-basis: 3em; min-width: 3em; height: 1.4em; font-size: .8rem; }
-.gap::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 2px;
-  margin-top: -1px;
-  background: var(--border2);
-  transform-origin: left;
-}
-.gap b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  padding: 0 .4em;
-  transform: translate(-50%, -50%);
-  background: var(--bg0);
-  color: var(--text0);
-  font: 800 1em/1.3 var(--font);
-  font-variant-numeric: tabular-nums;
-}
-.gap.level b { color: var(--text2); font-weight: 600; font-size: .8em; }
-#standings.revealed:not(.instant) .gap::before { animation: reach .6s var(--ease-out) calc(var(--n) * 140ms + 200ms) backwards; }
-
-@keyframes reach { from { transform: scaleX(0); } }
 #standings.revealed .st-title, #standings.revealed .st-sub { opacity: 1; transform: none; }
 #standings.instant .st-title, #standings.instant .st-sub { transition: none; }
 
-/* The drop: everyone starts level on the zero line at the top, and points
-   pull each card down its own column. Columns keep the order Dad, Mom,
-   Cole, Cece; the highest card is ahead. */
+
+/* The drop: points pull each player's card down from zero at the top, so the
+   highest card is ahead. A line marks the leader's level; the band below it
+   is how far behind each of the others is. Columns keep the players' order. */
 .race {
-  --axis: 2.6em;
   --tok: 3.25em;
   --cx: 50%; /* where a column's card is centred */
   flex: 1;
   min-height: 0;
-  max-height: 640px;
-  width: min(100%, 960px);
+  max-height: 600px;
+  width: min(100%, 940px);
   margin: auto;
   display: grid;
-  grid-template-columns: var(--axis) repeat(var(--np, 4), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--np, 4), minmax(0, 1fr));
   grid-template-rows: auto minmax(0, 1fr);
-  row-gap: .9em;
-  font-size: clamp(13px, min(2.6vh, 2.3vw), 19px);
+  row-gap: 1.2em;
+  font-size: clamp(14px, min(2.8vh, 2.4vw), 21px);
 }
 
 /* Narrow columns: the card stands left of centre, to leave its score room. */
 html[data-many="on"] .race {
   --cx: calc((100% - 3.35em) / 3.4 + 1.675em);
   width: min(100%, 1060px);
-  font-size: clamp(11px, min(2.4vh, 1.75vw), 18px);
+  font-size: clamp(11px, min(2.6vh, 1.8vw), 19px);
 }
 
 html[data-many="on"] .token { grid-template-columns: minmax(0, 1fr) auto minmax(0, 2.4fr); column-gap: .5em; }
@@ -733,61 +672,37 @@ html[data-many="on"] .lane-name { letter-spacing: .04em; }
   pointer-events: none;
 }
 
-.tick {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--p) * 100%);
-  border-top: 1px dashed var(--border0);
-}
-
-.tick.zero { border-top: 1px solid var(--border2); }
-
-.tick span {
-  position: absolute;
-  left: 0;
-  width: var(--axis);
-  padding-right: .8em;
-  transform: translateY(-50%);
-  text-align: right;
-  font: 600 .6em/1 var(--font);
-  color: var(--text2);
-}
-
-/* The leader's level across every column. */
 .par {
   position: absolute;
-  left: var(--axis);
+  left: 0;
   right: 0;
   top: calc(var(--p) * 100%);
-  height: 2px;
-  margin-top: -1px;
-  background: linear-gradient(90deg, transparent, var(--accent) 12%, var(--accent) 88%, transparent);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 10%, var(--accent) 90%, transparent);
   opacity: 0;
   transition: opacity .5s;
 }
 
-#standings.revealed .par { opacity: .55; }
+#standings.revealed .par { opacity: .45; }
 
 .lane { display: contents; }
 
-/* Each player's points so far, hanging from zero in their own colour. */
-.ribbon {
-  position: absolute;
-  left: calc(var(--cx) - 1.18em);
-  width: 2.36em;
-  top: calc(var(--tok) / 2);
-  bottom: calc(var(--tok) / 2);
-  background: linear-gradient(180deg, transparent, var(--s));
-  opacity: .34;
-  transform: scaleY(var(--p, 0));
-  transform-origin: top;
-  transition: transform 1.25s cubic-bezier(.5, 0, .3, 1.18) calc(var(--i) * 80ms);
+.lane-name {
+  grid-row: 1;
+  grid-column: var(--c);
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 .9em/1.2 var(--font);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text1);
+  transition: color .4s;
 }
 
-#standings.instant .ribbon { transition: none; }
+.shaft { grid-row: 2; grid-column: var(--c); position: relative; }
 
-/* The part of it below the leader: how far behind. */
 .behind {
   position: absolute;
   left: calc(var(--cx) - 1.18em);
@@ -801,52 +716,8 @@ html[data-many="on"] .lane-name { letter-spacing: .04em; }
   transition: transform .7s var(--ease-out) .15s, opacity .3s .15s;
 }
 
-.lane.show-ord .behind { opacity: .5; transform: none; }
+.lane.show-back .behind { opacity: .3; transform: none; }
 #standings.instant .behind { transition: none; }
-
-.lane-name {
-  grid-row: 1;
-  grid-column: var(--c);
-  display: grid;
-  justify-items: center;
-  gap: .5em;
-  font: 700 .98em/1 var(--font);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--text1);
-  transition: color .4s;
-}
-
-.lane-name > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.lane-name .tag {
-  padding: .3em .55em;
-  border-radius: 4px;
-  font: 700 .78em/1 var(--font);
-  font-style: normal;
-  letter-spacing: .08em;
-  white-space: nowrap;
-  opacity: 0;
-  transform: scale(.5);
-  transition: opacity .3s, transform .5s var(--spring);
-}
-
-.tag.none { visibility: hidden; }
-.tag.good { color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
-.tag.coup { color: #fff; background: var(--accent); }
-.tag.bad { color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); }
-.lane.show-ord .tag { opacity: 1; transform: none; }
-
-.shaft { grid-row: 2; grid-column: var(--c); position: relative; }
-
-.shaft::before {
-  content: "";
-  position: absolute;
-  left: var(--cx);
-  top: calc(var(--tok) / 2);
-  bottom: calc(var(--tok) / 2);
-  border-left: 1px dashed var(--border1);
-}
 
 .faller {
   position: absolute;
@@ -898,18 +769,12 @@ html[data-many="on"] .lane-name { letter-spacing: .04em; }
 
 .lane.leader .lane-name { color: var(--accent); }
 .lane.leader .token .pcard { box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px var(--accent-glow); }
-.lane.leader .shaft::before { border-left-color: var(--accent); opacity: .5; }
 
-.lane-score {
-  grid-column: 3;
-  justify-self: start;
-  display: grid;
-  gap: .3em;
-}
+.lane-score { grid-column: 3; justify-self: start; display: grid; gap: .3em; }
 
+/* The page colour behind the numbers keeps the leader's line out of them. */
 .lane .total {
   justify-self: start;
-  /* Keeps the leader's line from running through the numbers. */
   background: var(--bg0);
   box-shadow: 0 0 0 .08em var(--bg0);
   font: 800 1.75em/1 var(--font);
@@ -919,6 +784,7 @@ html[data-many="on"] .lane-name { letter-spacing: .04em; }
 }
 
 .slot { position: relative; width: 4.4em; height: 1em; }
+.lane.leader.show-back .slot { display: none; }
 
 .slot > span {
   position: absolute;
@@ -941,23 +807,9 @@ html[data-many="on"] .lane-name { letter-spacing: .04em; }
 .lane.show-delta .delta { opacity: 1; transform: translateY(-50%) scale(1); }
 .lane.take-delta .delta { opacity: 0; transform: translate(0, -1.6em) scale(.6); }
 
-.ord {
-  font: 700 .7em/1 var(--font);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--text2);
-  background: var(--bg0);
-  transform: translate(0, 0);
-}
-
-.lane.show-ord .ord { opacity: 1; transform: translateY(-50%); }
-.lane.leader .ord { color: var(--accent); }
-.ord .move { margin-left: .5em; font-size: .85em; }
-.ord .back { margin-left: .7em; letter-spacing: 0; color: var(--text1); }
-html[data-many="on"] .ord .back { display: none; }
-.ord .move.up { color: var(--green); }
-.ord .move.down { color: var(--red); }
-#standings.instant .slot > span, #standings.instant .tag { transition: none; }
+.back { background: var(--bg0); font: 600 .74em/1 var(--font); color: var(--text1); }
+.lane.show-back .back { opacity: 1; transform: translateY(-50%); }
+#standings.instant .slot > span { transition: none; }
 
 .st-foot {
   flex: none;
@@ -1437,11 +1289,9 @@ dialog.modal.closing::backdrop { animation: fade-out .19s ease-in forwards; }
   .sheet-body { grid-template-columns: 1fr; }
   #sheet.many .sheet-body { grid-template-columns: 1fr; }
   .chart-plot { min-height: 230px; }
-  /* Columns are narrower upright: cards left of centre, "124 back" on its own line. */
+  /* Columns are narrower upright: cards left of centre, to leave the scores room. */
   html[data-many="off"] .race { --cx: calc((100% - 3.75em) / 2.9 + 1.875em); }
   html[data-many="off"] .token { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.9fr); }
-  .lane.show-ord .ord { top: 0; transform: none; }
-  .ord .back { display: block; margin: .35em 0 0; }
   .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
   .btn-next { min-height: 56px; }
@@ -1500,8 +1350,6 @@ dialog.modal.closing::backdrop { animation: fade-out .19s ease-in forwards; }
   .edit { min-height: 22px; }
 
   .landing-more { margin-top: 12px; }
-  .ladder { margin-top: 0; }
-  .rung { padding: .3em .7em; font-size: .72rem; }
   html[data-many="on"] .ptile { padding: .25em .65em; }
   html[data-many="on"] .players .pcard { font-size: .72rem; }
   html[data-many="on"] .players .ptotal { font-size: 1.4rem; }

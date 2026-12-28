@@ -10,7 +10,7 @@ Live at https://cheine22.github.io/ons-helper/
 - **Start Game** deals hand 1 to Dad, Mom, Cole and Cece. **Other Players** changes the names and adds up to two more; write-in names get a random number card.
 - Each hand shows what has to be laid down:
   2 sets · 1 set + 1 run · 2 runs · 3 sets · 2 sets + 1 run · 2 runs + 1 set · 3 runs.
-- **Next Hand** asks for each player's points, then shows the standings: the order and the gaps in a line, and each player's points hanging from zero, with the stretch behind the leader lit.
+- **Next Hand** asks for each player's points, then shows the standings: each card drops with its points, and shows how far behind the leader it is.
 - Going out while everyone else is caught with more than 50 is a **coup**.
 - **Score Sheet** lists every hand; **Edit** corrects one.
 - The screen stays awake while the page is open: by the Screen Wake Lock, and on an iPhone or iPad also by a silent 12-second clip (`awake.mp4`) that starts on the first touch. The dot beside the logo is green while either is holding.
