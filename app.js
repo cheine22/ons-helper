@@ -275,7 +275,6 @@
       (i ? '<span class="plus" aria-hidden="true">+</span>' : '') +
       `<span class="part" style="--n:${i}" aria-hidden="true"><b>${number}</b>${word}</span>`
     ).join('');
-    fitHand();
     renderTiles();
 
     // Replay the label's entrance.
@@ -285,10 +284,14 @@
     head.classList.add('in');
 
     show('game');
+    refitHand();
   }
 
   // Size the words to fill the space: on one line across a wide table, on
-  // two lines on a tall one, whichever makes them bigger.
+  // two lines on a tall one, whichever makes them bigger. The iPad mini is
+  // the screen that matters most, and there the app runs in a window whose
+  // size can arrive late: so this runs again on anything that could change
+  // it (refitHand), and ends by checking the drawn words against the space.
   function fitHand() {
     const hand = $('hand');
     const box = $('stage').getBoundingClientRect();
@@ -296,13 +299,32 @@
     const sizeFor = stacked => {
       hand.classList.toggle('stacked', stacked);
       hand.style.fontSize = '100px';
-      return 100 * Math.min(box.width * .94 / hand.offsetWidth, box.height * .88 / hand.offsetHeight);
+      return 100 * Math.min(box.width * .9 / hand.offsetWidth, box.height * .84 / hand.offsetHeight);
     };
     const row = sizeFor(false);
     const stack = hand.children.length > 1 ? sizeFor(true) : 0;
     const stacked = stack > row * 1.1;
     hand.classList.toggle('stacked', stacked);
-    hand.style.fontSize = `${Math.min(stacked ? stack : row, MAX_HAND_PX).toFixed(1)}px`;
+    let size = Math.min(stacked ? stack : row, MAX_HAND_PX);
+    hand.style.fontSize = `${size.toFixed(1)}px`;
+
+    // What can be seen of the stage, whatever the layout believes.
+    const right = Math.min(box.right, window.innerWidth);
+    const bottom = Math.min(box.bottom, window.innerHeight);
+    const room = [right - Math.max(box.left, 0), bottom - Math.max(box.top, 0)];
+    const over = Math.max(hand.offsetWidth / (room[0] * .96), hand.offsetHeight / (room[1] * .96));
+    if (over > 1 && room[0] > 0 && room[1] > 0) {
+      size /= over;
+      hand.style.fontSize = `${size.toFixed(1)}px`;
+    }
+  }
+
+  // Now, once the screen has settled, and once more for a late window size.
+  let refits = [];
+  function refitHand() {
+    refits.forEach(clearTimeout);
+    fitHand();
+    refits = [120, 600, 1500].map(ms => setTimeout(fitHand, ms));
   }
 
   function renderTiles() {
@@ -1402,6 +1424,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      refitHand();
       keepAwake();
       playClip();
     } else if (clip) {
@@ -1532,7 +1555,13 @@
   $('sheet-chart').addEventListener('pointerleave', chartLeave);
   new ResizeObserver(drawChart).observe($('sheet-chart'));
   new ResizeObserver(fitHand).observe($('stage'));
-  if (document.fonts) document.fonts.ready.then(fitHand);
+  for (const event of ['resize', 'orientationchange', 'pageshow', 'focus']) window.addEventListener(event, refitHand);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', refitHand);
+  if (document.fonts) {
+    // Asked for by name: "ready" can resolve before this weight is fetched.
+    document.fonts.load('800 100px "JetBrains Mono"').then(refitHand, () => {});
+    document.fonts.ready.then(refitHand);
+  }
 
   /* ---------- Start ---------- */
 
