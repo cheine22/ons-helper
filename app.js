@@ -431,7 +431,9 @@
   //   gone         175 or more: out of reach. Nothing short of this says so.
   // ANYONE's lines are for every player, write-in names included. {name},
   // {gap} (behind the leader) and {points} (this hand) are filled in.
+  // After the first hand the loser is left alone, unless caught with 50 or more.
   const COUP_OVER = 50;
+  const FIRST_HAND_FROM = 50;
   const OUCH_FROM = 60;
   const MIRACLE_FROM = 100;
   const GONE_FROM = 175;
@@ -630,6 +632,8 @@
     return lines[seed % lines.length].replace(/\{(\w+)\}/g, (_, key) => ({ name, ...facts })[key]);
   }
 
+  const drewBlood = (hand, points) => hand > 1 || points >= FIRST_HAND_FROM;
+
   // Going out while catching everyone else with more than 50: who, or -1.
   function coupBy(row) {
     const out = row.indexOf(0);
@@ -668,7 +672,7 @@
     const asides = [];
     if (coupLine && final) asides.push(coupLine);
     const back = places.indexOf(players.length);
-    if (back >= 0) {
+    if (back >= 0 && drewBlood(n, gained[back])) {
       const gap = Math.abs(now[back] - now[leaders[0]]);
       const reach = gap < MIRACLE_FROM ? 'chase' : gap < GONE_FROM ? 'miracle' : 'gone';
       asides.push(quip(back, final ? ['last'] : [reach, 'last'], seed, { gap }));
@@ -733,7 +737,7 @@
     const tagFor = i => {
       if (i === coup) return '<em class="tag coup">Coup</em>';
       if (LOW_SCORE_WINS && gained[i] === 0) return '<em class="tag good">Went out</em>';
-      if (gained[i] === worst && gained.filter(g => g === worst).length === 1) return '<em class="tag bad">Ouch</em>';
+      if (drewBlood(n, worst) && gained[i] === worst && gained.filter(g => g === worst).length === 1) return '<em class="tag bad">Ouch</em>';
       return '<em class="tag none">&nbsp;</em>';
     };
 
