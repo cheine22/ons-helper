@@ -444,21 +444,36 @@
   // Headlines play on the names. Mid-game or at the end:
   //   take, hold   moving into the lead, staying there
   //   win          the final result
+  //   comeback     winning from 50 or more behind with one hand to play
   //   coup         going out while every other player is caught with more than 50
   //   ouch         the hand's biggest score, 60 or more
   //   last         alone at the back, whatever the gap
-  // and at the back with hands still to play, by points behind the leader:
-  //   chase        under 100: unlikely, but in reach
-  //   miracle      100 to 174: needs a miracle
-  //   gone         175 or more: out of reach. Nothing short of this says so.
+  // by points ahead of second place, with hands still to play:
+  //   slim         under 30: a single wild card
+  //   ahead        30 to 99: one bad hand
+  //   cushion      100 or more: more than most bad hands cost
+  // and at the back with hands still to play, by points behind the leader and
+  // hands left (a full hand caught late costs about 110, so time matters):
+  //   chase        unlikely, but in reach
+  //   miracle      needs a miracle
+  //   gone         out of reach. Nothing short of this says so.
   // ANYONE's lines are for every player, write-in names included. {name},
-  // {gap} (behind the leader) and {points} (this hand) are filled in.
+  // {gap} (points ahead or behind) and {points} (this hand) are filled in.
   // After the first hand the loser is left alone, unless caught with 50 or more.
   const COUP_OVER = 50;
   const FIRST_HAND_FROM = 50;
   const OUCH_FROM = 60;
-  const MIRACLE_FROM = 100;
-  const GONE_FROM = 175;
+  const COMEBACK_FROM = 50;
+  const CUSHION = { slim: 30, ahead: 100 };
+  // By hands left: where "miracle" starts, and where "gone" does.
+  const REACH = { 1: [100, 175], 2: [125, 250] };
+  const REACH_EARLY = [150, Infinity];
+
+  const leadKind = gap => (gap < CUSHION.slim ? 'slim' : gap < CUSHION.ahead ? 'ahead' : 'cushion');
+  function reachKind(gap, handsLeft) {
+    const [miracle, gone] = REACH[handsLeft] || REACH_EARLY;
+    return gap < miracle ? 'chase' : gap < gone ? 'miracle' : 'gone';
+  }
 
   const QUIPS = {
     Dad: {
@@ -497,7 +512,34 @@
         'Dad just made his getting-off-the-couch noise',
       ],
       coup: ["Coup de Dad! Everyone's grounded!", "Because Dad said so! It's a coup!"],
-      chase: ["Dad's just letting you kids feel good"],
+      slim: [
+        'Dad is up by {gap} and already giving a speech',
+        "Dad's lead is as thin as his patience",
+      ],
+      ahead: [
+        "Dad is up {gap}. One bad hand and he's back in the garage",
+        "Dad's lead is like his driving: comfortable, until it isn't",
+      ],
+      cushion: [
+        'Dad could nap through a hand and still lead',
+        'Dad is up {gap} and clearing a shelf for the trophy',
+      ],
+      chase: [
+        "Dad's just letting you kids feel good",
+        "Dad is {gap} back. He's walked off worse",
+        "Dad's one good hand from being unbearable again",
+      ],
+      miracle: [
+        'Dad is {gap} back and checking the warranty',
+        "Dad needs a miracle. He's checking for a coupon",
+      ],
+      gone: [
+        "Dad is {gap} back. He's gone out for milk",
+        "Dad isn't losing. He's building character, {gap} points of it",
+      ],
+      comeback: [
+        "Dad was {gap} back! He'll tell this story at your wedding!",
+      ],
     },
     Mom: {
       take: [
@@ -529,7 +571,6 @@
         'Mom would like to speak to the manager',
         "Mom didn't raise you to gloat",
       ],
-      chase: ['Mom is plotting a comeback'],
       ouch: [
         "Mom just said a word we can't print",
         'Nobody talk to Mom right now',
@@ -538,6 +579,34 @@
       coup: [
         'Off with their heads! Mom stages a coup!',
         'Mom brought you into this world, and she just took you out!',
+      ],
+      slim: [
+        "Mom's up {gap}. That's plenty, and watch your tone",
+        "Mom's lead is slim, and she'd like you to notice",
+      ],
+      ahead: [
+        "Mom is up {gap} and hasn't even raised her voice",
+        'One bad hand could catch Mom. You tell her that',
+      ],
+      cushion: [
+        'Mom is up {gap}. Go to your rooms',
+        'Mom could lose a hand and still run the table',
+      ],
+      chase: [
+        'Mom is plotting a comeback',
+        'Mom is {gap} back and taking off her earrings',
+        "Mom's close enough to smack you",
+      ],
+      miracle: [
+        'Mom is {gap} back and lighting the good candles',
+        'Mom needs a miracle. She already had two, and look how they turned out',
+      ],
+      gone: [
+        'Mom is {gap} back and doing the dishes, loudly',
+        "Mom's out of it. This is why we can't have nice things",
+      ],
+      comeback: [
+        "Mom was {gap} back! That's what you get for talking back!",
       ],
     },
     Cole: {
@@ -576,7 +645,34 @@
         'Cole is rethinking his life choices',
       ],
       coup: ['A Cole-blooded coup!', "Cole takes no prisoners! It's a coup!"],
-      chase: ['Cole has you right where he wants you, allegedly'],
+      slim: [
+        "Cole leads by {gap} and is acting like it's 100",
+        "Cole's lead is one joker from a meltdown",
+      ],
+      ahead: [
+        'Cole is up {gap}. The ego is up more',
+        "Cole's one bad hand from being humble. Don't hold your breath",
+      ],
+      cushion: [
+        'Cole is up {gap} and signing autographs',
+        'Cole could eat a whole hand and still be smug',
+      ],
+      chase: [
+        'Cole has you right where he wants you, allegedly',
+        'Cole is {gap} back and calling it strategy',
+        "Cole's come back from worse, and won't let you forget it",
+      ],
+      miracle: [
+        'Cole is {gap} back. The prognosis is poor',
+        'Cole needs a miracle. Thoughts and prayers',
+      ],
+      gone: [
+        'Cole is {gap} back. Do not resuscitate',
+        'Cole is {gap} back and wants to talk about last game',
+      ],
+      comeback: [
+        'Cole was {gap} back! Back from the dead and smug about it!',
+      ],
     },
     Cece: {
       take: [
@@ -608,9 +704,36 @@
         'Cece says this game is rigged',
         'Cece is fine. Stop asking',
       ],
-      chase: ['Cece is saving the best for last'],
       ouch: ['Holy Cece, that hurt', 'Cece demands a recount', 'Cece did not see that coming'],
       coup: ["Viva la Cece! It's a coup!", "Cece robbed you all blind! It's a coup!"],
+      slim: [
+        'Cece leads by {gap}. Still counts',
+        "Cece's lead is tiny but mean",
+      ],
+      ahead: [
+        "Cece is up {gap} and won't shut up about it",
+        "It'd take a bad hand to stop Cece. Cece doesn't do those",
+      ],
+      cushion: [
+        'Cece is up {gap}. Somebody call the police',
+        'Cece could throw a hand and still throw shade',
+      ],
+      chase: [
+        'Cece is saving the best for last',
+        'Cece is {gap} back. Sleep with one eye open',
+        "Cece's one good hand from ruining your night",
+      ],
+      miracle: [
+        'Cece is {gap} back and bargaining with God',
+        'Cece needs a miracle and a bigger table to flip',
+      ],
+      gone: [
+        'Cece is {gap} back and on the phone with a lawyer',
+        "Cece is {gap} back, so we're not keeping score anymore",
+      ],
+      comeback: [
+        "Cece was {gap} back! That's not a comeback, that's a robbery!",
+      ],
     },
   };
 
@@ -654,6 +777,14 @@
     return lines[seed % lines.length].replace(/\{(\w+)\}/g, (_, key) => ({ name, ...facts })[key]);
   }
 
+  // Two times in three the line is about the gap, otherwise about the player.
+  function gapQuip(player, gapKind, otherKind, seed, gap) {
+    const pick = Math.floor(seed / 3);
+    const about = quip(player, [gapKind], pick, { gap });
+    const other = quip(player, [otherKind], pick, { gap });
+    return (seed % 3 ? about || other : other || about);
+  }
+
   const drewBlood = (hand, points) => hand > 1 || points >= FIRST_HAND_FROM;
 
   // Going out while catching everyone else with more than 50: who, or -1.
@@ -682,8 +813,13 @@
     if (coupLine && !final) {
       title = coupLine;
     } else if (solo) {
-      const kind = final ? 'win' : held ? 'hold' : 'take';
-      title = quip(leaders[0], [kind], seed) ||
+      const [first] = leaders;
+      const apart = (totals, others) => Math.min(...others.map(i => Math.abs(totals[i] - totals[first])));
+      const rest = now.map((_, i) => i).filter(i => i !== first);
+      const wasBack = apart(before, leadersOf(before));
+      title = (final
+        ? (wasBack >= COMEBACK_FROM && quip(first, ['comeback'], seed, { gap: wasBack })) || quip(first, ['win'], seed)
+        : gapQuip(first, leadKind(apart(now, rest)), held ? 'hold' : 'take', seed, apart(now, rest))) ||
         (final ? `${names} wins!` : held ? `${names} stays in front` : `${names} takes the lead!`);
     } else if (final) {
       title = `${names} share the win!`;
@@ -696,8 +832,9 @@
     const back = places.indexOf(players.length);
     if (back >= 0 && drewBlood(n, gained[back])) {
       const gap = Math.abs(now[back] - now[leaders[0]]);
-      const reach = gap < MIRACLE_FROM ? 'chase' : gap < GONE_FROM ? 'miracle' : 'gone';
-      asides.push(quip(back, final ? ['last'] : [reach, 'last'], seed, { gap }));
+      asides.push(final
+        ? quip(back, ['last'], seed)
+        : gapQuip(back, reachKind(gap, HANDS.length - n), 'last', seed, gap));
     }
     const worst = Math.max(...gained);
     const hurt = gained.indexOf(worst);
