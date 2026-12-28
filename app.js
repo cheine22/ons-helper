@@ -12,7 +12,6 @@
   const LOW_SCORE_WINS = true;
 
   const GAME_KEY = 'onze.game';
-  const OLD_GAME_KEY = 'ons.game.v1'; // before the name was spelled right
   const RECORD_KEY = 'onze.record';
   const GROUP_KEY = 'onze.group';
   const MAX_DIGITS = 3;
@@ -133,7 +132,7 @@
   }
 
   function loadState() {
-    const saved = read(GAME_KEY) || read(OLD_GAME_KEY);
+    const saved = read(GAME_KEY);
     if (!saved) return null;
     const names = saved.players || FAMILY; // games from before names could change
     const ok = Array.isArray(names) && names.length >= FAMILY.length && names.length <= MAX_PLAYERS &&
@@ -143,7 +142,6 @@
 
   function saveState() {
     write(GAME_KEY, state);
-    write(OLD_GAME_KEY, null);
   }
 
   // Seats the players, and tells the styles how many there are and whether
