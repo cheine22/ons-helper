@@ -25,6 +25,7 @@ No build step. On GitHub Pages it is a static page and nothing leaves the device
 - `app.js` — hands, scoring, saved game, the family's game record
 - `icon.svg`, `apple-touch-icon.png`, `manifest.webmanifest` — home-screen icon
 - `awake.mp4` — black, silent clip that keeps an iPad's screen on
+- `cloudflare-worker.js` — runs on Cloudflare: serves this site at its own address and tells search engines not to index it. Pushing doesn't deploy it
 - `server.py`, `requirements.txt` — only for the game record (below); GitHub Pages doesn't run them
 
 After changing `styles.css` or `app.js`, raise the `?v=` number on both in `index.html`: GitHub Pages lets browsers keep files for ten minutes, and an old script with a new page breaks it.
