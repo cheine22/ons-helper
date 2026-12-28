@@ -1,7 +1,6 @@
 # Onze
 
 Score keeper for games of Onze: seven hands, four to six players, lowest total wins.
-(The repo's name, `ons-helper`, is an old misspelling.)
 
 Live at https://onze.coleheine.com/
 
